@@ -1,5 +1,6 @@
 // 주행 시험장(확장 A 관문 4). 차 상세의 [시험 주행]에서 여는 전체 화면 위층: 준비(코스·보강 소재) → 주행 → 성적서.
 // 주행 부분(코스·한 걸음·그리기·도트 그림)은 시제품 v4(docs/design/game-racing-2026-11-22-u0/template.html)에서 옮겼다.
+// 2판(2026-11-29, docs/plans/racing-depth-plan-2026-11-28.md 3단계): 시안 game-racing-feel-2026-11-28-u0(화면·조작)과 game-racing-rules-2026-11-29-u0(규칙)에서 옮겼다.
 // 처음 열 때만 받는다(app.mjs의 동적 import). 본편 저장·재고·스크랩을 읽거나 쓰지 않는다: 가진 카드 목록만 받아 쓰고,
 // 기록은 race-store.mjs의 별도 칸에 남긴다. 화면 글자는 textContent로만 쓴다. 그림은 전부 코드 도트이고 새 그림 파일은 없다.
 import {SLOTS, SECTION, COURSES, TIER, materialRoles, judge, carTrait} from './race-rules.mjs';
@@ -7,12 +8,18 @@ import {GOLD, MEDAL_TEXT, medalOf} from './race-store.mjs';
 import {button, el, micro} from './ui.mjs';
 
 // 시험용 손잡이(화면에는 드러나지 않는다): 지금 주행의 요약과, 정해진 시간만큼 고정 간격으로 앞으로 돌리기.
-// auto가 참이면 자동 조향으로 달리고 그 판의 기록은 저장하지 않는다.
-export const raceProbe = {state: () => null, advance: () => null};
+// auto가 참이면 자동 조향으로 달리고 그 판의 기록은 저장하지 않는다. mode: 'careful'(규칙을 지킴, 기본) | 'reckless'(보지 않음).
+export const raceProbe = {state: () => null, advance: () => null, course: () => null, put: () => null};
 
 // owned(): 지금 도감에 있는 카드 ID → true. store: race-store. sfx(이름들): 켜져 있으면 본편 효과음을 낸다. onDismiss(차 키): 닫힌 뒤.
 export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
   const dialog = document.querySelector('#race-dialog');
+  // 2판 설정. 시안에서 고른 값으로 고정한다: 띠 대비·길가 물건·속도선, 부딪힘은 덜컹(a), 키보드 브레이크·가속 키, 한 손 조작 영역, 새 규칙.
+  // botMode는 시험용 자동 조향의 성격('careful' 규칙을 지킴 / 'reckless' 보지 않음)이고 raceProbe.advance의 mode로 바꾼다.
+  const FEEL = {bands: true, roadside: true, lines: true, hit: 'a', brake: true, throttle: true, thumb: true, rules: true, botMode: 'careful'};
+  // 2판 규칙: 안쪽 라인(게이지), 눈길 마른 줄, 요철 턱의 끊긴 곳, 시험 벽은 부스트로, 손상 누적(최고 속도 −1%/점, 최대 10점),
+  // 측면 충돌 깜빡이, 굽잇길 안쪽, 오르막 부스트, 고속 주회로 슬립스트림. 모두 조향과 부스트만으로 풀 수 있다(터치는 브레이크가 없다).
+  const RU = FEEL.rules;
   const roles = materialRoles(data);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const cache = new Map();
@@ -33,7 +40,8 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
   }
 
   // ── 도로: 구간(segment)을 이어 붙인 유사 3D 도로. 화면은 320×200 도트로 그려 키운다. ──
-  const W = 320, H = 200, SEG = 200, DRAW = 220, ROAD = 1200, CAM_H = 1000, DEPTH = 1 / Math.tan(50 * Math.PI / 180), PZ = CAM_H * DEPTH;
+  let W = 320, H = 200;                     // 안쪽 도트 수. 출발할 때 화면에 맞춰 다시 잡는다(fit). 도트 한 칸이 기기 화소의 정수배가 되게 한다.
+  const SEG = 200, DRAW = 220, ROAD = 1200, CAM_H = 1000, DEPTH = 1 / Math.tan(50 * Math.PI / 180), PZ = CAM_H * DEPTH;
   const PER = 60, MAX = SEG * PER;          // 최고 속도에서 1초에 60구간
   const LEAD = 2, SEC_T = 16, SEC_N = SEC_T * PER;
   const STEER = 2.4, CENT = 0.45, LANES = [-0.62, 0, 0.62];
@@ -62,12 +70,16 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
     tail: null
   };
 
+  // 시안: 도로·잔디 띠의 두 번째 색을 더 어둡게 해 달릴 때 띠가 흐르는 것이 보이게 한다.
+  const BAND = new Map();
+  const bandOf = t => { let b = BAND.get(t); if (!b) { b = FEEL.bands ? {grass: [t.grass[0], mix(t.grass[0], '#000000', 0.13)], road: [t.road[0], mix(t.road[0], '#000000', 0.1)]} : t; BAND.set(t, b); } return b; };
   function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   const easeIn = (a, b, p) => a + (b - a) * p * p, easeInOut = (a, b, p) => a + (b - a) * (-Math.cos(p * Math.PI) / 2 + 0.5);
 
   // ── 도트 그림(코드로 그림, 새 그림 아님) ──
   function sprite(w, h, paint) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); paint(x, w, h); return c; }
   const INK = '#14181d', YEL = '#f5b700';
+  const lighten = (hex, k) => { const n = parseInt(hex.slice(1), 16); return '#' + [n >> 16, n >> 8 & 255, n & 255].map(v => Math.round(v + (255 - v) * k).toString(16).padStart(2, '0')).join(''); };
   function shade(hex, k) { const n = parseInt(hex.slice(1), 16); const f = v => clamp(Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k), 0, 255); return 'rgb(' + f(n >> 16) + ',' + f(n >> 8 & 255) + ',' + f(n & 255) + ')'; }
   // ── 배경·길가 물체·장애물(코드 도트, 관문 3 A안 2026-11-23). 새 그림 파일 없음. ──
   const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; };
@@ -147,6 +159,7 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
     barrel: sprite(16, 22, x => { x.fillStyle = INK; x.fillRect(1, 1, 14, 20); x.fillRect(2, 0, 12, 22); for (const y of [2, 9, 16]) { x.fillStyle = YEL; x.fillRect(2, y, 12, 4); x.fillStyle = '#ffd95a'; x.fillRect(3, y, 3, 4); x.fillStyle = '#b98a00'; x.fillRect(12, y, 2, 4); } x.fillStyle = '#3a4149'; x.fillRect(2, 7, 12, 1); x.fillRect(2, 14, 12, 1); }),
     ice: sprite(24, 16, x => { const rows = [[9, 5], [6, 11], [4, 15], [2, 19], [1, 21], [1, 22], [1, 22], [0, 24], [0, 24], [0, 24], [1, 23], [1, 22], [2, 21], [3, 19]]; rows.forEach(([a, b], y) => { x.fillStyle = '#4d6f84'; x.fillRect(a, y + 1, b, 1); x.fillStyle = y < 4 ? '#ffffff' : y < 9 ? '#d9eef7' : '#a9cfe0'; x.fillRect(a + 1, y + 1, b - 2, 1); }); x.fillStyle = '#ffffff'; x.fillRect(8, 4, 4, 2); x.fillStyle = '#7fb2c9'; for (let k = 0; k < 7; k++) x.fillRect(13 + k, 5 + k, 1, 1); }),
     cart: sprite(30, 20, x => { x.fillStyle = INK; x.fillRect(3, 15, 6, 5); x.fillRect(21, 15, 6, 5); x.fillStyle = '#3a4149'; x.fillRect(4, 16, 4, 3); x.fillRect(22, 16, 4, 3); x.fillStyle = '#6a737c'; x.fillRect(0, 9, 30, 8); x.fillStyle = '#8f979d'; x.fillRect(0, 9, 30, 1); x.fillStyle = '#4a5157'; x.fillRect(0, 16, 30, 1); for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? INK : YEL; x.fillRect(1 + i * 3.5, 2, 4, 7); } x.fillStyle = INK; x.fillRect(0, 1, 30, 1); x.fillStyle = '#d7261e'; x.fillRect(13, 0, 4, 2); x.fillStyle = '#ff9a8a'; x.fillRect(14, 0, 2, 1); }),
+    post: sprite(6, 16, x => { x.fillStyle = INK; x.fillRect(2, 2, 3, 14); x.fillStyle = '#6a737c'; x.fillRect(2, 2, 1, 14); x.fillStyle = '#f8f8f5'; x.fillRect(1, 0, 5, 4); x.fillStyle = YEL; x.fillRect(2, 1, 3, 2); x.fillStyle = 'rgba(0,0,0,.3)'; x.fillRect(0, 15, 6, 1); }),
     stone: sprite(8, 8, x => { disc(x, 4, 4, 3, '#e8f3f8'); x.fillStyle = '#ffffff'; x.fillRect(2, 2, 2, 2); x.fillStyle = '#9fb8c6'; x.fillRect(4, 5, 3, 2); })
   };
   SPR.chevL = sprite(22, 36, x => { x.translate(22, 0); x.scale(-1, 1); x.drawImage(SPR.chevR, 0, 0); });
@@ -174,7 +187,7 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
   };
   function paintRear(x, w, col, spec, o = {}) {
     const R = Math.round, h = R(w * spec.h), cx = w / 2, lean = o.lean || 0;
-    const body = o.flash ? '#f8f8f5' : col, hi = shade(body, 0.28), lo = shade(body, -0.28), deep = shade(body, -0.5);
+    const body = o.flash ? (FEEL.hit === 'b' ? lighten(col, 0.45) : '#f8f8f5') : col, hi = shade(body, 0.28), lo = shade(body, -0.28), deep = shade(body, -0.5);
     const tyre = R(w * 0.13), ride = Math.max(2, R(h * spec.ride)), sill = h - ride - 1, belt = R(h * spec.belt), bump = sill - Math.max(3, R(h * 0.14));
     const span = (y, half, c, dx = 0) => { x.fillStyle = c; x.fillRect(R(cx - half + dx), y, R(half * 2), 1); };
     // 그림자와 바퀴
@@ -253,6 +266,14 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
       if (s.curve && s.i % 10 === 5) put(s, s.curve > 0 ? 'chevR' : 'chevL', s.curve > 0 ? -1.3 : 1.3);
       if (s.i % 9 === 3) { const kinds = deco[s.sec]; put(s, kinds[Math.floor(r() * kinds.length)], (r() < 0.5 ? -1 : 1) * (1.6 + r() * 2.2)); }
     }
+    // 시안: 길가를 촘촘하게. 3구간마다 양쪽 시선 유도봉, 4구간마다 가까운 풍경. 씨앗을 따로 써서 장애물 자리는 본편과 같다.
+    if (FEEL.roadside) {
+      const r2 = rng(909 + COURSES.indexOf(COURSE) * 7); WW.post = 64;
+      for (const s of segs) {
+        if (s.i % 3 === 0) { put(s, 'post', -1.1); put(s, 'post', 1.1); }
+        if (s.i % 4 === 1) { const kinds = deco[s.sec]; put(s, kinds[Math.floor(r2() * kinds.length)], (s.i % 8 === 1 ? -1 : 1) * (1.45 + r2() * 1.1)); }
+      }
+    }
     // 장애물과 우박
     const shuffle = a => a.map(v => [r(), v]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
     const KIND = {hail: ['ice'], salt: ['cone', 'slush'], crash: ['cone', 'barrel'], bumps: ['pothole', 'tires'], side: ['cone'], twist: ['cone', 'tires'], climb: ['barrel', 'pothole'], speed: ['cone']};
@@ -270,6 +291,11 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
       // 측면 충돌: 갓길에 선 대차가 내가 다가오면 차선으로 튀어나온다
       if (sec.key === 'side') for (let i = start + 90; i < start + SEC_N - 100; i += Math.round(46 + r() * 28)) { const from = r() < 0.5 ? -1.5 : 1.5; segs[i].obs.push({kind: 'cart', off: from, from, to: LANES[Math.floor(r() * 3)], ww: WW.cart, hit: false}); }
       if (sec.key === 'crash') segs[start + SEC_N - 70].wall = {broken: false};
+      if (RU && sec.key === 'salt') {          // 눈길의 마른 줄: 110구간마다 다른 차선으로 옮겨 간다(옮길 때 30구간에 걸쳐 휜다)
+        const r3 = rng(3301 + k); let prev = LANES[1], cur = LANES[1];
+        for (let i = start + 30; i < start + SEC_N - 20; i++) { const j = (i - start - 30) % 110; if (j === 0 && i > start + 30) { prev = cur; let n; do { n = LANES[Math.floor(r3() * 3)]; } while (n === cur); cur = n; } segs[i].dry = j < 30 ? easeInOut(prev, cur, j / 30) : cur; }
+      }
+      if (RU && sec.key === 'bumps') { const r3 = rng(5507 + k); for (let i = start + 60; i < start + SEC_N - 60; i += Math.round(52 + r3() * 26)) segs[i].ridge = {gap: Math.floor(r3() * 3), hit: false}; }
       segs[start + SEC_N - 1].gate = k;
     });
     segs[START_LINE].line = true; segs[goal].line = true; segs[goal].gate = 'goal';
@@ -282,12 +308,16 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
   let cv = null, g = null;
   const carCv = document.createElement('canvas'), carG = carCv.getContext('2d');
   let state = null, raf = 0;
-  const keys = {left: false, right: false}, touches = new Map();
+  const keys = {left: false, right: false, brake: false, gas: false}, touches = new Map(), brakes = new Set();
+  // 시안: 키보드는 ↑·W를 누르는 동안만 가속하고, 터치는 지금처럼 알아서 가속한다. 마지막으로 쓴 입력(키보드/터치)을 따른다.
+  let manual = !matchMedia('(pointer: coarse)').matches;
+  // 시안 배치 C(한 손): 엄지 하나를 대고 좌우로 끌면 그만큼 조향하고, 위로 튕기면 부스트.
+  const tz = {on: false, x: 0};
   const pickCard = id => data.cards.find(c => c.id === id) || null;
   function newRun() {
     const car = data.cars.find(c => c.key === carKey), trait = carTrait(car.body), p = {...PICKS}, verdict = judge(data, roles, p);
     useCourse();
-    for (const s of SEGS) { for (const o of s.obs) { o.hit = false; o.fly = 0; if (o.kind === 'cart') o.off = o.from; } if (s.wall) s.wall.broken = false; }
+    for (const s of SEGS) { for (const o of s.obs) { o.hit = false; o.fly = 0; if (o.kind === 'cart') o.off = o.from; } if (s.wall) s.wall.broken = false; if (s.ridge) s.ridge.hit = false; }
     // 시험 차량: 같은 씨앗으로 같은 자리·속도. 나보다 느려서 차례로 따라잡는다.
     const tr = rng(4242), traffic = [];
     const mk = (z, lane, v, spr, rival) => traffic.push({z: z * SEG, lane, off: LANES[lane], target: LANES[lane], v, spr, rival, swap: 3 + tr() * 7, blink: 0, dir: 0, passed: false, counted: false, bumpT: 0, gone: false});
@@ -301,7 +331,8 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
       gauge: 1, rank: RIVAL_GAP.length + 1, boosts: 0, boostT: 0, surge: 0, traffic, passes: 0, grazes: 0, draftT: 0, drafted: 0, launch: null, launched: false, spin: 0, goShow: 0, lift: 0, popT: 0,
       ghost, ghostMine: !!best?.ghost, gi: 0, rec: [], best, gapT: 0, hitT: 0, hits: 0, sideHits: 0, bounced: 0, dents: 0, drops: 0, offT: 0, shakeT: 0, wall: null,
       entered: [false, false, false, false], gated: [false, false, false, false], results: [], banner: 0, cut: 0,
-      skyX: 0, hillX: 0, horizon: H / 2, parts: [], fx: [], steer: 0, bot: false};
+      skyX: 0, hillX: 0, horizon: H / 2, parts: [], fx: [], steer: 0, bot: false,
+      damage: 0, apex: false, apexT: 0, apexCool: 0, dryT: 0, dryPop: false, wallWarn: 0, wallBoost: false, ridgeHits: 0, ridgeClean: 0, climbBoostT: 0, speedDraftT: 0};
     img.decode().then(() => { st.color = carColor(img); }).catch(() => {});
     st.carW = Math.round(st.cw * (ROAD * W / 2) / CAM_H); st.spec = specOf(car.body); st.fw = st.carW * 2; st.fh = Math.round(st.fw * st.spec.h); st.carH = Math.round(st.fh / 2);
     carCv.width = st.fw; carCv.height = st.fh + 4;
@@ -319,12 +350,22 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
     climb: ['섀시 소재가 아니라 오르막에서 힘이 빠져요', '섀시 소재라 오르막에서 조금 처져요', '엔진 부품 소재라 오르막도 힘차게 올라요'],
     speed: ['섀시 소재가 아니라 바퀴가 떨려 속도가 안 나요', '섀시 소재라 속도가 조금 덜 나요', '타이어·베어링 소재라 최고 속도가 올라요']
   };
+  const FORECAST_R = {
+    hail: ['외판 소재가 아니라 맞으면 크게 찌그러져요 · 그림자를 피하세요', '바디 소재라 맞아도 덜 찌그러져요 · 그림자를 피하세요', '소부경화 외판이라 우박을 튕겨 내요'],
+    salt: ['도금재가 없어 미끄러워요 · 짙은 마른 줄을 따라가세요', '도금재라 조금만 미끄러워요 · 마른 줄이 더 안전해요', '바닥용 도금재라 어디서든 잘 잡혀요'],
+    crash: ['프레임 소재가 약해요 · 부스트를 꼭 켜고 들어가세요', '프레임 소재예요 · 부스트를 켜면 깨끗이 뚫어요', '범퍼 빔 소재라 그대로 뚫고 가속해요'],
+    bumps: ['섀시 소재가 아니라 턱에서 크게 튀어요 · 턱이 끊긴 곳으로 지나가세요', '섀시 소재라 턱에서 조금 튀어요 · 끊긴 곳이 더 빨라요', '스프링 소재라 턱도 부드럽게 넘어요'],
+    side: ['프레임 소재가 아니라 받히면 크게 밀려요 · 깜빡이는 대차를 피하세요', '프레임 소재라 받히면 조금 밀려요 · 깜빡이는 대차를 피하세요', 'B 필러 소재라 대차를 튕겨 내요'],
+    twist: ['차체가 뒤틀려 크게 밀려요 · 굽는 쪽 안쪽을 타면 덜 밀려요', '프레임 소재라 조금 밀려요 · 안쪽을 타면 제 속도가 나요', '크로스멤버 소재라 굽은 길에서도 단단해요'],
+    climb: ['섀시 소재가 아니라 오르막에서 힘이 빠져요 · 오르막은 부스트로 오르세요', '섀시 소재라 오르막에서 조금 처져요 · 부스트로 오르면 안 처져요', '엔진 부품 소재라 오르막도 힘차게 올라요'],
+    speed: ['섀시 소재가 아니라 바퀴가 떨려요 · 앞차 뒤에 붙으면 떨림이 멎어요', '섀시 소재라 속도가 조금 덜 나요 · 앞차 뒤에 붙으면 더 빨라요', '타이어·베어링 소재라 최고 속도가 올라요']
+  };
   function cutin(k) {
     const s = state, sec = SECS[k], r = s.verdict[sec.key], c = r.card;
     $('cut-img').hidden = !c; if (c) $('cut-img').src = thumb(c.id);
     $('cut-tag').textContent = sec.name + ' · ' + r.slot.name + ' 칸 · ' + TIER[r.tier];
     $('cut-title').textContent = label(c);
-    $('cut-line').textContent = FORECAST[sec.key][r.tier];
+    $('cut-line').textContent = (RU && FORECAST_R[sec.key] || FORECAST[sec.key])[r.tier];
     $('cutin').className = 'race-cutin ' + CLS[r.tier]; $('cutin').hidden = false; s.cut = 2.6;
   }
   function banner(text, sub, cls, t = 1.6) { const b = $('banner'); b.replaceChildren(text, el('small', '', sub)); b.className = 'race-banner ' + cls; b.hidden = false; state.banner = t; }
@@ -332,19 +373,37 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
   function laneBlocked(ci, lane, from, to) { for (let i = ci + from; i < ci + to && i < SEGS.length; i++) for (const o of SEGS[i].obs) if (o.kind !== 'drop' && o.kind !== 'slush' && o.kind !== 'pothole' && Math.abs(o.off - LANES[lane]) < 0.36) return true; return false; }
   const mine = (c, lane) => { const s = state, d = (c.z - s.pos - PZ) / SEG; return d > -6 && d < 12 && Math.abs(s.x - LANES[lane]) < s.cw + TCW + 0.12; };
   function pop(text) { const p = $('pop'); p.textContent = text; p.hidden = false; state.popT = 0.8; }
+  function hurt(n) { if (RU) state.damage = Math.min(10, state.damage + n); }
+  function wallHit(s, t) {      // 시험 벽: 부스트를 켜고 들어가면 뚫는다. 소재가 좋을수록 부스트 없이도 버틴다.
+    const boosted = s.boostT > 0 || s.surge > 0; s.wallBoost = boosted;
+    if (t === 2) { s.speed = Math.max(s.speed, MAX * 1.1); s.surge = boosted ? 2.2 : 1.6; s.wall = 'pass'; gain(0.5); burst(W / 2, H * 0.6, YEL, 24, 120); burst(W / 2, H * 0.6, INK, 12, 100); sfx('chime', 0.6); banner('시험 벽 돌파', '범퍼 빔 소재가 버텼어요 · 가속', 'pass', 1.4); }
+    else if (boosted && t === 1) { s.surge = Math.max(s.surge, 0.8); s.wall = 'pass'; burst(W / 2, H * 0.6, YEL, 24, 120); burst(W / 2, H * 0.6, INK, 12, 100); sfx('chime', 0.6); banner('시험 벽 돌파', '부스트로 깨끗이 뚫었어요', 'pass', 1.4); }
+    else if (boosted) { s.speed = Math.min(s.speed, MAX * 0.6); s.shakeT = 0.4; s.hitT = 0.4; s.wall = 'ok'; hurt(1); burst(W / 2, H * 0.6, YEL, 18, 90); sfx('thud', 0.7); banner('시험 벽 통과', '뚫었지만 앞이 찌그러졌어요', 'ok', 1.4); }
+    else if (t === 1) { s.speed = Math.min(s.speed, MAX * 0.4); s.shakeT = 0.4; s.hitT = 0.4; s.wall = 'ok'; hurt(1.5); burst(W / 2, H * 0.6, YEL, 18, 90); sfx('thud', 0.7); banner('시험 벽 통과', '부스트 없이 받아 느려졌어요', 'ok', 1.4); }
+    else { s.speed = MAX * 0.12; s.shakeT = 0.6; s.hitT = 0.8; s.wall = 'fair'; hurt(3); burst(W / 2, H * 0.6, YEL, 14, 70); sfx('thud', 0.9); banner('시험 벽에서 멈칫', '부스트 없이 받아 크게 찌그러졌어요', 'fair', 1.4); }
+  }
   function gain(n) { state.gauge = clamp(state.gauge + n, 0, BAR); }
   function graze() { const s = state; s.grazes++; gain(0.22); pop('스침! 게이지 +'); sfx('chime', 0.18); }
   function rocket() { const s = state; s.launched = true; s.speed = MAX * 0.7; s.surge = 0.9; pop('로켓 출발!'); sfx('chime', 0.5); }
   const fmt = t => Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0');
 
   function botSteer(s, idx) {
+    if (s.hold) return 0;
     // 시험용 자동 조향(사람 기록 아님): 앞쪽 60구간에 장애물·우박이 없는 차선을 고르고 굽음을 상쇄한다.
     // 차선마다 '부딪히기까지 남은 시간'이 짧을수록 나쁘다. 고정 장애물은 내 속도로, 차는 속도 차이로 다가온다.
     const busy = [0, 0, 0], vs = Math.max(10, s.speed / SEG), pz = (s.pos + PZ) / SEG, bad = (k, tti, w) => { if (tti < 1.4) busy[k] += (1.4 - tti) * w; };
     for (let i = idx; i < idx + 90 && i < SEGS.length; i++) for (const o of SEGS[i].obs) if (!o.hit && o.kind !== 'slush') LANES.forEach((l, k) => { if (Math.abs(l - o.off) < s.cw + 0.22 || o.kind === 'cart' && Math.abs(l - o.to) < s.cw + 0.3) bad(k, (i - idx) / vs, 100); });
+    const careful = RU && FEEL.botMode !== 'reckless', curve = SEGS[idx].curve;
+    if (careful) for (let i = idx; i < idx + 90 && i < SEGS.length; i++) { const rd = SEGS[i].ridge; if (rd && !rd.hit) LANES.forEach((l, k) => { if (k !== rd.gap) bad(k, (i - idx) / vs, 40); }); }
     for (const c of s.traffic) { if (c.gone) continue; const d = c.z / SEG - pz, rel = vs - c.v / SEG; if (d < -1 || d > 60 || rel < 1 && d > 3) continue; LANES.forEach((l, k) => { if (Math.abs(l - c.off) < s.cw + TCW + 0.12 || Math.abs(l - c.target) < s.cw + TCW + 0.12) bad(k, d / Math.max(1, rel), 60); }); }
-    if (s.gauge >= 1 && s.boostT <= 0 && s.phase === 'go' && Math.abs(SEGS[idx].curve) < 2.5) boost();
-    let best = 1, score = Infinity; LANES.forEach((l, k) => { const v = busy[k] * 3 + Math.abs(l - s.x) * 40; if (v < score) { score = v; best = k; } });
+    const wallD = WALL - idx, saveForWall = careful && WALL >= 0 && wallD > 0 && s.verdict.crash && s.verdict.crash.tier < 2;
+    if (s.boostT <= 0 && s.phase === 'go') {
+      if (!careful) { if (s.gauge >= 1 && Math.abs(curve) < 2.5) boost(); }
+      else if (saveForWall) { if (wallD < 95 ? s.gauge >= 1 : s.gauge >= 2 && Math.abs(curve) < 1.5 && wallD > 200) boost(); }
+      else if (s.gauge >= 1 && (SEGS[idx].sec === 'climb' ? (SEGS[idx].p2.wy - SEGS[idx].p1.wy) / SEG > 0.08 : Math.abs(curve) < 1.5)) boost();
+    }
+    const dry = careful ? SEGS[Math.min(SEGS.length - 1, idx + 12)].dry : null, ahead = SEGS[Math.min(SEGS.length - 1, idx + 15)].curve;
+    let best = 1, score = Infinity; LANES.forEach((l, k) => { let v = busy[k] * 3 + Math.abs(l - s.x) * 40; if (careful) { if (dry != null && Math.abs(l - dry) < 0.3) v -= 30; if (Math.abs(ahead) >= 2 && Math.sign(ahead) * l > 0.3) v -= 14; } if (v < score) { score = v; best = k; } });
     const pct = s.speed / MAX, drift = pct * pct * SEGS[idx].curve * CENT;
     return clamp(((LANES[best] - s.x) * 5 + drift * 1.1) / (STEER * Math.max(0.3, pct)), -1, 1);
   }
@@ -363,21 +422,35 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
     const idx = Math.floor((s.pos + PZ) / SEG), seg = SEGS[idx], key = seg.sec, k = SECS.findIndex(x => x.key === key);
     const pct = s.speed / MAX, v = s.verdict, tier = k < 0 ? 2 : v[key].tier;
     // 조향: 염수 눈길에서 도금재가 없으면 접지가 낮아 늦게 들고 바깥으로 더 밀린다.
-    const want = s.bot ? botSteer(s, idx) : (keys.left || [...touches.values()].includes(-1) ? -1 : 0) + (keys.right || [...touches.values()].includes(1) ? 1 : 0);
+    const want = s.bot ? botSteer(s, idx) : tz.on ? tz.x : (keys.left || [...touches.values()].includes(-1) ? -1 : 0) + (keys.right || [...touches.values()].includes(1) ? 1 : 0);
     s.steer = want;
-    const grip = key === 'salt' ? [2.6, 5, 16][tier] : 16, slide = key === 'salt' ? [1.3, 1.2, 1][tier] : key === 'twist' ? [1.45, 1.3, 1][tier] : 1;
+    let grip = key === 'salt' ? [2.6, 5, 16][tier] : 16, slide = key === 'salt' ? [1.3, 1.2, 1][tier] : key === 'twist' ? [1.45, 1.3, 1][tier] : 1;
+    if (RU && key === 'twist' && s.apex) slide = 1 + (slide - 1) * 0.3;      // 비틀림 굽잇길: 안쪽을 타면 덜 밀린다
+    if (RU && key === 'salt' && seg.dry != null && Math.abs(s.x - seg.dry) < 0.24) {      // 마른 줄 위에서는 소재와 상관없이 잘 잡힌다
+      grip = 16; slide = 1; s.dryT += dt; gain(0.04 * dt);
+      if (!s.dryPop && s.popT <= 0) { s.dryPop = true; pop('마른 줄! 잘 잡혀요'); }
+    }
     s.vx += (want * STEER * Math.min(1, pct * 1.5) - s.vx) * Math.min(1, grip * dt);
     s.x += s.vx * dt - dt * pct * pct * seg.curve * CENT * slide;
     s.x = clamp(s.x, -2.3, 2.3);
     const off = Math.abs(s.x) > 1 + s.cw * 0.4;
     if (off) s.offT += dt;
+    // 안쪽 라인: 굽은 길에서 굽는 쪽 차선을 타고 있으면 게이지가 차고 조금 빨라진다. 안쪽은 길 밖과 가까워 욕심내면 벗어난다.
+    s.apexCool = Math.max(0, s.apexCool - dt);
+    if (RU && s.phase === 'go' && Math.abs(seg.curve) >= 2 && !off && Math.sign(seg.curve) * s.x > 0.3 && pct > 0.7) {
+      if (!s.apex && s.apexCool <= 0 && s.popT <= 0) { pop('안쪽 라인! 게이지 +'); s.apexCool = 6; }
+      s.apex = true; s.apexT += dt; gain(0.1 * dt * Math.abs(seg.curve) / 3);
+    } else s.apex = false;
     // 속도: 출발하면 자동 가속. 부스트·벽 돌파는 위로, 길 밖·요철(섀시 소재 없음)은 아래로.
     s.boostT = Math.max(0, s.boostT - dt); s.surge = Math.max(0, s.surge - dt);
     let cap = s.phase === 'go' ? MAX : 0;
+    if (RU) cap *= (1 - 0.01 * s.damage) * (s.apex ? 1.03 : 1);
     const slope = clamp((seg.p2.wy - seg.p1.wy) / SEG, -0.45, 0.45);
-    cap *= 1 - slope * (key === 'climb' && slope > 0 ? [1, 0.7, 0.1][tier] : 0.2);   // 급경사 언덕: 구동 소재가 아니면 오르막에서 힘이 빠진다
+    const boosting = s.boostT > 0 || s.surge > 0;
+    if (RU && key === 'climb' && s.phase === 'go') { if (slope > 0 && boosting) s.climbBoostT += dt; if (slope < -0.1) gain(0.06 * dt); }      // 급경사: 부스트로 오르면 힘이 안 빠지고, 내리막에서는 게이지가 찬다
+    cap *= 1 - slope * (key === 'climb' && slope > 0 ? (RU && boosting ? 0.1 : [1, 0.7, 0.1][tier]) : 0.2);   // 급경사 언덕: 구동 소재가 아니면 오르막에서 힘이 빠진다
     if (key === 'speed') cap *= [0.87, 0.97, 1.08][tier];
-    if (key === 'twist') cap *= [0.93, 0.95, 1.03][tier];          // 오르막은 조금 느리고 내리막은 조금 빠르다
+    if (key === 'twist') cap *= RU && s.apex ? Math.max(1, [0.93, 0.95, 1.03][tier]) : [0.93, 0.95, 1.03][tier];          // 오르막은 조금 느리고 내리막은 조금 빠르다
     // 시험 차량: 추월·스침·슬립스트림·추돌
     const pz = s.pos + PZ; let draft = 0, ahead = s.traffic.filter(c => c.rival && c.gone).length;
     for (const c of s.traffic) {
@@ -396,23 +469,34 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
       c.bumpT = Math.max(0, c.bumpT - dt); c.z += c.v * dt * (c.bumpT > 0 ? 1.3 : c.slowT > 0 ? 0.75 : 1);
       const d = (c.z - pz) / SEG, gapX = Math.abs(s.x - c.off), touch = s.cw + TCW;
       if (c.passed) { if (d > 1.6) c.passed = false; continue; }
-      if (d < 1.5 && d > -1.2 && gapX < touch * 0.9) { s.speed = Math.min(s.speed, c.v * 0.8); c.z += SEG * 2.5; c.bumpT = 0.7; s.hits++; s.hitT = 0.6; s.shakeT = 0.25; gain(-0.3); burst(W / 2, H - s.carH * 2, '#f8f8f5', 10); sfx('thud', 0.7); }
+      if (d < 1.5 && d > -1.2 && gapX < touch * 0.9) { s.speed = Math.min(s.speed, c.v * 0.8); c.z += SEG * 2.5; c.bumpT = 0.7; hurt(1); s.hits++; s.hitT = 0.6; s.shakeT = 0.25; gain(-0.3); burst(W / 2, H - s.carH * 2, '#f8f8f5', 10); sfx('thud', 0.7); }
       else if (d <= -1.2) { c.passed = true; if (!c.counted) { c.counted = true; s.passes++; gain(0.15); if (gapX < touch + 0.1) graze(); else if (!c.rival) pop('작업 차 통과'); } }
       else if (d > 2 && d < 30 && gapX < 0.2) draft = Math.max(draft, 1 - d / 30);
     }
+    if (RU && WALL >= 0 && s.phase === 'go') { const d = WALL - idx;
+      if (d < 260 && d > 0 && !s.wallWarn) { s.wallWarn = 1; banner('시험 벽 앞', v.crash.tier === 2 ? '범퍼 빔 소재라 그대로 뚫어요' : '부스트를 켜고 들어가면 뚫어요', 'ok', 2.2); }
+      if (d < 100 && d > 0 && s.wallWarn === 1 && v.crash.tier < 2) { s.wallWarn = 2; if (s.boostT <= 0) pop(s.gauge >= 1 ? '지금 부스트!' : '게이지가 없어요'); } }
     // 경쟁 차마다 지금 순위(번호표)와, 바로 앞 순위 차까지의 거리. 1구간 ≈ 0.86m(최고 속도 60구간/초 = 186km/h).
     { const done = s.traffic.filter(c => c.rival && c.gone).length, live = s.traffic.filter(c => c.rival && !c.gone); let near = Infinity;
       for (const c of live) { c.rank = 1 + done + live.filter(o => o.z > c.z).length + (pz > c.z ? 1 : 0); if (c.z > pz) near = Math.min(near, c.z - pz); }
       const text = s.phase !== 'go' ? '' : ahead === 0 ? '선두' : near === Infinity ? ahead + '위 차 도착' : ahead + '위 차까지 ' + Math.max(5, Math.round(near / SEG * 186 / 216 / 5) * 5) + 'm';
       if (text !== s.nextText) { s.nextText = text; $('next').textContent = text; } }
     if (s.phase === 'go' && ahead + 1 !== s.rank) { if (ahead + 1 < s.rank) { pop((ahead + 1) + '위로!'); sfx('chime', 0.3); } s.rank = ahead + 1; $('rank').replaceChildren(String(s.rank), el('small', '', '위/' + (RIVAL_GAP.length + 1))); }
-    if (draft > 0 && s.phase === 'go') { cap *= 1 + 0.1 * draft; gain(0.35 * dt); if (s.draftT < 0.4 && s.draftT + dt >= 0.4) { s.drafted++; pop('슬립스트림'); } s.draftT += dt; } else s.draftT = 0;
+    if (draft > 0 && s.phase === 'go') { if (RU && key === 'speed') { cap *= (1 + 0.08 * draft) / Math.min(1, [0.87, 0.97, 1.08][tier]); s.speedDraftT += dt; }      // 고속 주회로: 앞차 뒤에 붙으면 떨림이 멎고 제 속도가 난다
+      cap *= 1 + 0.1 * draft; gain(0.35 * dt); if (s.draftT < 0.4 && s.draftT + dt >= 0.4) { s.drafted++; pop('슬립스트림'); } s.draftT += dt; } else s.draftT = 0;
     if (s.phase === 'go' && pct > 0.9) gain(0.03 * dt);
     s.spin = Math.max(0, s.spin - dt);
     if (s.boostT > 0 || s.surge > 0) cap *= 1.3;
-    if (key === 'bumps') cap *= [0.82, 0.91, 1.03][tier];
+    if (key === 'bumps') cap *= (RU ? [0.95, 0.98, 1.03] : [0.82, 0.91, 1.03])[tier];
     if (off) cap = Math.min(cap, MAX * 0.5);
-    s.speed = s.speed < cap ? Math.min(cap, s.speed + MAX / (s.boostT > 0 ? 1.5 : s.spin > 0 ? 9 : 3.6) * dt) : Math.max(cap, s.speed - MAX * 0.9 * dt);
+    s.braking = !!FEEL.brake && s.phase === 'go' && !s.bot && (keys.brake || brakes.size > 0);
+    if (s.braking) cap = Math.min(cap, MAX * 0.25);
+    const coast = !!FEEL.throttle && manual && !s.bot && s.phase === 'go' && !keys.gas && !s.braking && s.boostT <= 0 && s.surge <= 0;
+    if (coast) {                 // 가속을 떼면 서서히 느려진다(브레이크보다 훨씬 완만하게)
+      s.speed = s.speed > cap ? Math.max(cap, s.speed - MAX * 0.9 * dt) : Math.max(0, s.speed - MAX * 0.22 * dt);
+      if (s.speed < 1 && s.time > 0.8 && s.popT <= 0) pop('↑ 또는 W를 눌러 가속');
+    } else
+    s.speed = s.speed < cap ? Math.min(cap, s.speed + MAX / (s.boostT > 0 ? 1.5 : s.spin > 0 ? 9 : 3.6) * dt) : Math.max(cap, s.speed - MAX * (s.braking ? 1.1 : 0.9) * dt);
     s.pos += s.speed * dt;
     s.skyX += seg.curve * pct * dt * 60; s.hillX += seg.curve * pct * dt * 110;
     s.hitT = Math.max(0, s.hitT - dt); s.shakeT = Math.max(0, s.shakeT - dt);
@@ -427,7 +511,7 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
           o.hit = true; s.drops++;
           if (Math.abs(s.x - o.off) < s.cw + 0.16) {
             if (v.hail.tier === 2) { s.bounced++; gain(0.1); burst(W / 2, H - s.carH * 2, '#e8f3f8', 8, 50); sfx('chime', 0.12); }
-            else { s.dents++; s.speed *= v.hail.tier ? 0.8 : 0.6; s.hitT = v.hail.tier ? 0.2 : 0.35; burst(W / 2, H - s.carH * 2, '#e8f3f8', 6, 30); sfx('thud', 0.45); }
+            else { s.dents++; hurt(v.hail.tier ? 0.4 : 0.75); s.speed *= v.hail.tier ? 0.8 : 0.6; s.hitT = v.hail.tier ? 0.2 : 0.35; burst(W / 2, H - s.carH * 2, '#e8f3f8', 6, 30); sfx('thud', 0.45); }
           } else o.splash = 0.4;
           continue;
         }
@@ -435,15 +519,21 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
         o.hit = true; o.fly = 0.001;
         if (o.kind === 'cart') { const tr2 = v.side.tier; s.sideHits++; s.hitT = 0.5;
           if (tr2 === 2) { s.speed *= 0.96; gain(0.2); burst(W / 2, H - s.carH, YEL, 14, 90); sfx('chime', 0.3); pop('대차를 튕겨 냈어요'); }
-          else { s.speed *= tr2 ? 0.65 : 0.35; s.vx += (o.from < 0 ? 1 : -1) * (tr2 ? 1.4 : 2.2); s.shakeT = tr2 ? 0.3 : 0.6; s.hits++; gain(-0.3); burst(W / 2, H - s.carH, YEL, 10); sfx('thud', 0.8); }
+          else { s.speed *= tr2 ? 0.65 : 0.35; s.vx += (o.from < 0 ? 1 : -1) * (tr2 ? 1.4 : 2.2); s.shakeT = tr2 ? 0.3 : 0.6; hurt(1); s.hits++; gain(-0.3); burst(W / 2, H - s.carH, YEL, 10); sfx('thud', 0.8); }
           continue; }
         if (o.kind === 'slush') { s.speed *= 0.82; burst(W / 2, H - 8, '#c9d4da', 10, 40); }
         else if (o.kind === 'pothole') { s.speed *= 0.72; s.shakeT = 0.3; sfx('thud', 0.35); }
-        else { s.speed *= 0.45; s.hits++; s.hitT = 0.6; gain(-0.3); burst(W / 2, H - s.carH, YEL, 10); sfx('thud', 0.7); }
+        else { s.speed *= 0.45; hurt(1); s.hits++; s.hitT = 0.6; gain(-0.3); burst(W / 2, H - s.carH, YEL, 10); sfx('thud', 0.7); }
+      }
+      if (RU && sg.ridge && !sg.ridge.hit) {      // 요철 턱: 끊긴 곳으로 지나면 그대로, 턱을 밟으면 소재에 따라 튄다
+        sg.ridge.hit = true; const tb = v.bumps ? v.bumps.tier : 0;
+        if (Math.abs(s.x - LANES[sg.ridge.gap]) > 0.3) { s.ridgeHits++; s.speed *= [0.7, 0.82, 0.95][tb]; s.shakeT = [0.45, 0.3, 0.12][tb]; if (tb === 0) hurt(0.25); burst(W / 2, H - 8, '#f6e7c4', 8, 40); sfx('thud', [0.6, 0.45, 0.2][tb]); }
+        else { s.ridgeClean++; gain(0.12); }
       }
       if (sg.wall && !sg.wall.broken) {
         sg.wall.broken = true;
-        if (v.crash.tier === 2) { s.speed = Math.max(s.speed, MAX * 1.1); s.surge = 1.6; s.wall = 'pass'; gain(0.5); burst(W / 2, H * 0.6, YEL, 24, 120); burst(W / 2, H * 0.6, INK, 12, 100); sfx('chime', 0.6); banner('시험 벽 돌파', '실내 공간이 버텼어요 · 가속', 'pass', 1.4); }
+        if (RU) wallHit(s, v.crash.tier);
+        else if (v.crash.tier === 2) { s.speed = Math.max(s.speed, MAX * 1.1); s.surge = 1.6; s.wall = 'pass'; gain(0.5); burst(W / 2, H * 0.6, YEL, 24, 120); burst(W / 2, H * 0.6, INK, 12, 100); sfx('chime', 0.6); banner('시험 벽 돌파', '실내 공간이 버텼어요 · 가속', 'pass', 1.4); }
         else if (v.crash.tier === 1) { s.speed = Math.min(s.speed, MAX * 0.4); s.shakeT = 0.4; s.hitT = 0.4; s.wall = 'ok'; burst(W / 2, H * 0.6, YEL, 18, 90); sfx('thud', 0.7); banner('시험 벽 통과', '앞이 찌그러져 느려졌어요', 'ok', 1.4); }
         else { s.speed = MAX * 0.12; s.shakeT = 0.6; s.hitT = 0.8; s.wall = 'fair'; burst(W / 2, H * 0.6, YEL, 14, 70); sfx('thud', 0.9); banner('시험 벽에서 멈칫', '실내가 밀렸어요', 'fair', 1.4); }
       }
@@ -466,15 +556,16 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
     if (!reduced) {
       if (key === 'hail' && Math.random() < dt * 60) s.parts.push({kind: 'hail', x: Math.random() * W, y: -6, v: 260 + Math.random() * 120});
       if (key === 'salt' && Math.random() < dt * 30) s.parts.push({kind: 'snow', x: Math.random() * W, y: -4, v: 30 + Math.random() * 30, ph: Math.random() * 6});
-      if ((s.boostT > 0 || s.surge > 0 ? Math.random() < dt * 50 : s.draftT > 0.2 ? Math.random() < dt * 24 : pct > 1.03 && Math.random() < dt * 10)) { const a = Math.random() * Math.PI * 2; s.parts.push({kind: 'line', a, r: 20, v: 400}); }
+      if ((s.boostT > 0 || s.surge > 0 ? Math.random() < dt * 50 : s.draftT > 0.2 ? Math.random() < dt * 24 : FEEL.lines ? pct > 0.8 && Math.random() < dt * (pct - 0.72) * 70 : pct > 1.03 && Math.random() < dt * 10)) { const a = Math.random() * Math.PI * 2, amb = FEEL.lines && !(s.boostT > 0 || s.surge > 0 || s.draftT > 0.2); s.parts.push({kind: 'line', a, r: amb ? 90 : 20, v: 400, al: amb ? 0.4 : 0.7}); }
     }
-    s.parts = s.parts.filter(p => { if (p.kind === 'line') { p.r += p.v * dt; return p.r < 220; } p.y += p.v * dt; if (p.kind === 'snow') p.x += Math.sin(s.time * 2 + p.ph) * 12 * dt - s.vx * 20 * dt; return p.y < H; });
+    s.parts = s.parts.filter(p => { if (p.kind === 'line') { p.r += p.v * dt; return p.r < Math.max(220, W * 0.7); } p.y += p.v * dt; if (p.kind === 'snow') p.x += Math.sin(s.time * 2 + p.ph) * 12 * dt - s.vx * 20 * dt; return p.y < H; });
     s.fx = s.fx.filter(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; return (p.life -= dt) > 0; });
     for (const sg of SEGS.slice(nIdx - 2, nIdx + DRAW)) for (const o of sg.obs) { if (o.kind === 'cart' && !o.hit && sg.i - nIdx < 95) o.off += clamp(o.to - o.off, -1.5 * dt, 1.5 * dt); if (o.fly) o.fly += dt; if (o.splash) o.splash = Math.max(0, o.splash - dt); }
     // 머리줄
     const ki = clamp(k, 0, 3);
     for (let i = 0; i < 4; i++) { const b = $('bar').children[i]; if (!b.classList.contains('pass') && !b.classList.contains('fair') && !b.classList.contains('ok')) b.className = i === ki && key !== 'lead' ? 'on' : ''; }
     $('clock').textContent = fmt(s.time);
+    if (RU) { const txt = s.damage ? '손상 ' + Math.round(s.damage * 10) / 10 + ' · 최고 속도 −' + Math.round(s.damage) + '%' : '손상 없음'; if ($('dmg').textContent !== txt) { $('dmg').textContent = txt; $('dmg').classList.toggle('bad', s.damage >= 5); } }
     const where = key === 'lead' ? '출발' : key === 'tail' ? '도착' : SECS[k].name + ' · ' + SECS[k].test;
     if ($('where').textContent !== where) $('where').textContent = where;
     $('spd').textContent = Math.round(s.speed / MAX * 186);
@@ -528,16 +619,18 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
       x += dx; dx += sg.curve;
       sg.vis = !(sg.p1.cz <= DEPTH || sg.p2.sy >= sg.p1.sy || sg.p2.sy >= maxy);
       if (!sg.vis) continue;
-      const t = THEME[sg.sec], alt = Math.floor(sg.i / 3) % 2, p1 = sg.p1, p2 = sg.p2;
-      g.fillStyle = t.grass[alt]; g.fillRect(-8, p2.sy, W + 16, p1.sy - p2.sy);
+      const t = THEME[sg.sec], bd = bandOf(t), alt = Math.floor(sg.i / 3) % 2, p1 = sg.p1, p2 = sg.p2;
+      g.fillStyle = bd.grass[alt]; g.fillRect(-8, p2.sy, W + 16, p1.sy - p2.sy);
       const r1 = p1.sw / 6, r2 = p2.sw / 6;
       quad(t.rumble[alt], p1.sx - p1.sw - r1 / 2, p1.sy, r1 / 2, p2.sx - p2.sw - r2 / 2, p2.sy, r2 / 2);
       quad(t.rumble[alt], p1.sx + p1.sw + r1 / 2, p1.sy, r1 / 2, p2.sx + p2.sw + r2 / 2, p2.sy, r2 / 2);
-      quad(t.road[alt], p1.sx, p1.sy, p1.sw, p2.sx, p2.sy, p2.sw);
+      quad(bd.road[alt], p1.sx, p1.sy, p1.sw, p2.sx, p2.sy, p2.sw);
       if (sg.line) for (let c = 0; c < 8; c++) { // 출발·도착 체크무늬
         const a = -1 + c / 4, b = a + 0.25; g.fillStyle = c % 2 === alt ? '#f8f8f5' : INK; g.beginPath();
         g.moveTo(p1.sx + a * p1.sw, p1.sy); g.lineTo(p2.sx + a * p2.sw, p2.sy); g.lineTo(p2.sx + b * p2.sw, p2.sy); g.lineTo(p1.sx + b * p1.sw, p1.sy); g.fill();
       } else if (alt) for (const l of [-1 / 3, 1 / 3]) { const lw1 = Math.max(0.5, p1.sw / 40), lw2 = Math.max(0.5, p2.sw / 40); quad(t.lane, p1.sx + l * p1.sw, p1.sy, lw1, p2.sx + l * p2.sw, p2.sy, lw2); }
+      if (RU && sg.dry != null) { const d2 = SEGS[sg.i + 1]?.dry ?? sg.dry; quad('rgba(52,58,64,.7)', p1.sx + sg.dry * p1.sw, p1.sy, p1.sw * 0.2, p2.sx + d2 * p2.sw, p2.sy, p2.sw * 0.2); }
+      if (RU && sg.ridge) LANES.forEach((l, k2) => { if (k2 === sg.ridge.gap) return; const my = (p1.sy + p2.sy) / 2, mx = (p1.sx + p2.sx) / 2, mw = (p1.sw + p2.sw) / 2; quad('#4a3d30', p1.sx + l * p1.sw, p1.sy, p1.sw * 0.3, mx + l * mw, my, mw * 0.3); quad('#d9c79c', mx + l * mw, my, mw * 0.3, p2.sx + l * p2.sw, p2.sy, p2.sw * 0.3); });
       if (sg.sec === 'bumps' && sg.i % 6 === 0) quad('rgba(20,24,29,.25)', p1.sx, p1.sy, p1.sw, p2.sx, p2.sy, p2.sw);
       const fog = Math.min(0.85, (n / DRAW) ** 2 * 1.4); if (fog > 0.02) { g.globalAlpha = fog; g.fillStyle = t.fog; g.fillRect(-8, p2.sy, W + 16, p1.sy - p2.sy); g.globalAlpha = 1; }
       maxy = p2.sy; top = Math.min(top, p2.sy);
@@ -578,6 +671,7 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
         }
         if (o.fly) { if (o.fly < 0.5) drawSprite(SPR[o.kind], sc, ox + (o.off > s.x ? 1 : -1) * o.fly * 260, p.sy, o.ww, -0.5, 0, o.fly * 3000); continue; }
         drawSprite(SPR[o.kind], sc, ox, p.sy, o.ww, -0.5, sg.clip);
+        if (RU && o.kind === 'cart' && !o.hit && Math.abs(o.off - o.to) > 0.05 && n < 130 && sg.vis && Math.floor(s.time * 8) % 2) { const dw = o.ww * sc * W / 2, sz = Math.max(3, Math.round(dw * 0.4)); g.fillStyle = INK; g.fillRect(Math.round(ox - sz / 2) - 1, Math.round(p.sy - dw * 0.67 - sz * 1.6) - 1, sz + 2, sz + 2); g.fillStyle = '#ff9a1a'; g.fillRect(Math.round(ox - sz / 2), Math.round(p.sy - dw * 0.67 - sz * 1.6), sz, sz); }      // 튀어나올 대차 위에 주황 깜빡이
       }
       for (const m of movers.get(n) || []) { if (m.cz < PZ) late.push([sg, m]); else if (m.cz > DEPTH * 40) drawMover(sg, m); }
       if (sg.wall && !sg.wall.broken) { // 충돌 시험 벽: 노랑·먹 줄무늬 판
@@ -594,19 +688,21 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
       }
     }
     // 내 차
-    const lean = s.steer > 0.2 ? 1 : s.steer < -0.2 ? -1 : 0, flash = s.hitT > 0 && Math.floor(s.time * 16) % 2 === 0;
-    carG.clearRect(0, 0, carCv.width, carCv.height); paintRear(carG, s.fw, s.color, s.spec, {lean: lean * 2, dents: Math.min(8, s.dents), flash, boost: s.boostT > 0 || s.surge > 0});
+    const lean = s.steer > 0.2 ? 1 : s.steer < -0.2 ? -1 : 0, jolting = FEEL.hit === 'a' && !reduced, flash = !jolting && s.hitT > 0 && Math.floor(s.time * 16) % 2 === 0;
+    const jolt = jolting && s.hitT > 0 ? Math.round(Math.sin(s.time * 70) * 3 * Math.min(1, s.hitT / 0.3)) : 0;      // 시안 '가': 색은 그대로 두고 차가 좌우로 덜컹한다
+    carG.clearRect(0, 0, carCv.width, carCv.height); paintRear(carG, s.fw, s.color, s.spec, {lean: lean * 2, dents: Math.min(8, RU ? Math.round(s.damage) : s.dents), flash, brake: s.braking || jolting && s.hitT > 0, boost: s.boostT > 0 || s.surge > 0});
     const bounce = !reduced && pSeg.sec === 'bumps' ? Math.round(Math.abs(Math.sin(s.time * 19)) * [2, 1.2, 0.6][s.verdict.bumps.tier] * s.trait.shake) : 0;
-    g.drawImage(carCv, Math.round(W / 2 - s.carW), H - s.fh - 6 - bounce - Math.round(reduced ? 0 : s.lift));
+    g.drawImage(carCv, Math.round(W / 2 - s.carW) + jolt, H - s.fh - 6 - bounce - Math.round(reduced ? 0 : s.lift));
     for (const [sg, m] of late) if (m.cz > PZ * 0.45 && m.alpha === 1) drawMover(sg, m);       // 방금 추월한 차는 내 차보다 앞(화면 쪽)에 그린다
     // 입자
     for (const p of s.parts) {
       if (p.kind === 'hail') { g.fillStyle = 'rgba(240,248,252,.85)'; g.fillRect(Math.round(p.x), Math.round(p.y), 1, 4); }
       else if (p.kind === 'snow') { g.fillStyle = '#ffffff'; g.fillRect(Math.round(p.x), Math.round(p.y), 2, 2); }
-      else { g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 1; g.beginPath(); g.moveTo(W / 2 + Math.cos(p.a) * p.r, H * 0.45 + Math.sin(p.a) * p.r * 0.6); g.lineTo(W / 2 + Math.cos(p.a) * (p.r + 18), H * 0.45 + Math.sin(p.a) * (p.r + 18) * 0.6); g.stroke(); }
+      else { g.strokeStyle = 'rgba(255,255,255,' + (p.al || 0.7) + ')'; g.lineWidth = 1; g.beginPath(); g.moveTo(W / 2 + Math.cos(p.a) * p.r, H * 0.45 + Math.sin(p.a) * p.r * 0.6); g.lineTo(W / 2 + Math.cos(p.a) * (p.r + 18), H * 0.45 + Math.sin(p.a) * (p.r + 18) * 0.6); g.stroke(); }
     }
     for (const p of s.fx) { g.fillStyle = p.col; g.fillRect(Math.round(p.x), Math.round(p.y), Math.ceil(p.sz), Math.ceil(p.sz)); }
     if (s.hitT > 0 && pSeg.sec === 'hail' && !reduced) { g.fillStyle = 'rgba(255,255,255,' + (s.hitT * 0.5).toFixed(2) + ')'; g.fillRect(0, 0, W, H); }
+    if (RU && s.apex && !reduced) { g.fillStyle = YEL; const ax = pSeg.curve > 0 ? W - 12 : 6, ph = Math.floor(s.time * 24) % 12; for (let i = 0; i < 4; i++) g.fillRect(ax, H - 30 - i * 12 - ph, 6, 6); }      // 안쪽 라인을 타는 동안 그쪽 가장자리에 노란 점이 흐른다
     g.restore();
     // 부스트 게이지(세 칸)
     for (let i = 0; i < BAR; i++) { const x0 = 6 + i * 17, f = clamp(s.gauge - i, 0, 1); g.fillStyle = INK; g.fillRect(x0, H - 11, 16, 7); g.fillStyle = '#3a4149'; g.fillRect(x0 + 1, H - 10, 14, 5); g.fillStyle = f >= 1 ? YEL : '#b98a00'; g.fillRect(x0 + 1, H - 10, Math.round(14 * f), 5); }
@@ -637,12 +733,35 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
     speed: (s, t) => ['바퀴가 떨려 최고 속도를 87%까지만 냈어요.', '최고 속도를 97%까지 냈어요.', '최고 속도를 8% 더 냈어요.'][t]
   };
 
+  const DID_R = {
+    salt: s => '마른 줄 위를 ' + s.dryT.toFixed(1) + '초 달렸어요.',
+    crash: s => s.wall === 'pass' ? (s.wallBoost ? '부스트를 켜고 시험 벽을 깨끗이 뚫었어요.' : '시험 벽을 그대로 뚫고 가속했어요.') : s.wall === 'ok' ? (s.wallBoost ? '부스트로 뚫었지만 앞이 찌그러졌어요.' : '부스트 없이 받아 속도가 줄었어요.') : '부스트 없이 받아 거의 멈췄어요.',
+    bumps: s => '턱 ' + (s.ridgeHits + s.ridgeClean) + '개 가운데 ' + s.ridgeClean + '개를 끊긴 곳으로 지났어요.',
+    twist: s => '코스 전체에서 안쪽 라인을 ' + s.apexT.toFixed(1) + '초 탔어요.',
+    climb: s => '오르막을 부스트로 ' + s.climbBoostT.toFixed(1) + '초 올랐어요.',
+    speed: s => '앞차 뒤에 붙어 ' + s.speedDraftT.toFixed(1) + '초 달렸어요.'
+  };
   // ── 주행 시작·멈춤·끝 ──
+  // 화면 맞춤: 가로 도트 수를 화면 폭에 맞추고(한 칸 = 기기 화소 n개), 세로는 조작 영역을 뺀 높이만큼(가로:세로 1:0.5~1).
+  function place() {            // CSS 폭만 다시 잡는다(달리는 중 화면이 바뀌어도 도트 수는 그 판이 끝날 때까지 그대로)
+    const vw = Math.min(innerWidth, 900), vh = innerHeight, wide = vw > vh, availH = vh - 70 - (wide ? 0 : 140);
+    dialog.classList.toggle('wide', wide);
+    dialog.style.setProperty('--race-w', Math.max(160, Math.floor(Math.min(vw, availH * W / H))) + 'px');
+    return {vw, availH};
+  }
+  function fit() {
+    const dpr = window.devicePixelRatio || 1, vw = Math.min(innerWidth, 900), vh = innerHeight, availH = vh - 70 - (vw > vh ? 0 : 140);
+    const ratio = clamp(availH / vw, 0.5, 1), cssW = availH / vw < 0.5 ? availH / 0.5 : vw, n = Math.max(1, Math.round(cssW * dpr / 360));
+    W = Math.max(200, Math.floor(cssW * dpr / n)); H = Math.round(W * ratio);
+    cv.width = W; cv.height = H; cv.style.aspectRatio = W + ' / ' + H; g.imageSmoothingEnabled = false;
+    place();
+  }
   function showPane(name) { for (const id of ['setup', 'run', 'result']) $(id).hidden = id !== name; dialog.dataset.pane = name; }
   function start() {
     cancelAnimationFrame(raf);
     reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    state = newRun();
+    fit();
+    state = newRun(); FEEL.botMode = 'careful';
     $('hud-car').src = carImg(state.car.key);
     for (const b of $('bar').children) b.className = '';
     $('banner').hidden = true; $('paused').hidden = true; $('cutin').hidden = true; $('pop').hidden = true; $('count').textContent = '';
@@ -655,7 +774,7 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
   }
   function pause(on) {
     const s = state; if (!s || s.phase === 'done') return;
-    s.paused = on; s.last = 0; $('paused').hidden = !on; touches.clear(); keys.left = keys.right = false;
+    s.paused = on; s.last = 0; $('paused').hidden = !on; touches.clear(); brakes.clear(); keys.left = keys.right = keys.brake = keys.gas = false; tz.on = false; tz.x = 0;
     if (on) $('resume').focus({preventScroll: true}); else $('stage').focus({preventScroll: true});
   }
   function finish() {
@@ -667,10 +786,10 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
     $('pop').hidden = true;
     $('sheet-title').textContent = COURSE.name + ' · ' + s.car.tag + ' · ' + s.car.body;
     $('total').textContent = fmt(total);
-    $('detail').textContent = '순위 ' + s.rank + '위/' + (RIVAL_GAP.length + 1) + '대 · 추월 ' + s.passes + '대 · 스침 ' + s.grazes + '번 · 슬립스트림 ' + s.drafted + '번 · 부스트 ' + s.boosts + '번' + (s.launched ? ' · 로켓 출발' : '') + ' · 부딪힘 ' + s.hits + '번 · 길 밖 ' + s.offT.toFixed(1) + '초';
+    $('detail').textContent = '순위 ' + s.rank + '위/' + (RIVAL_GAP.length + 1) + '대 · 추월 ' + s.passes + '대 · 스침 ' + s.grazes + '번 · 슬립스트림 ' + s.drafted + '번 · 부스트 ' + s.boosts + '번' + (s.launched ? ' · 로켓 출발' : '') + ' · 부딪힘 ' + s.hits + '번 · 길 밖 ' + s.offT.toFixed(1) + '초' + (RU ? ' · 손상 ' + Math.round(s.damage * 10) / 10 + '(최고 속도 −' + Math.round(s.damage) + '%) · 안쪽 라인 ' + s.apexT.toFixed(1) + '초' : '');
     $('medal').replaceChildren(MEDAL_TEXT[medal], el('small', '', medal.toUpperCase() + ' · 소재 ' + s.results.reduce((a, r) => a + r.tier, 0) + '/8'));
     $('medal').dataset.medal = medal;
-    $('lines').replaceChildren(...s.results.map(r => { const li = el('li'); li.append(el('b', '', r.sec.name + ' — ' + r.sec.test), el('i', CLS[r.tier], TIER[r.tier]), el('p', 'did', DID[r.sec.key](s, r.tier)), el('p', '', r.reason)); return li; }));
+    $('lines').replaceChildren(...s.results.map(r => { const li = el('li'); li.append(el('b', '', r.sec.name + ' — ' + r.sec.test), el('i', CLS[r.tier], TIER[r.tier]), el('p', 'did', (RU && DID_R[r.sec.key] || DID[r.sec.key])(s, r.tier)), el('p', '', r.reason)); return li; }));
     $('best').textContent = s.bot ? '자동 조향 기록은 저장하지 않습니다.'
       : !saved.ok ? '기록을 저장하지 못했어요. 이 기기의 저장 공간을 확인해 주세요.'
       : before == null ? '이 차로 이 코스를 달린 첫 기록입니다.'
@@ -749,7 +868,8 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
     const title = tagged(el('h2'), 'title'); title.id = 'race-title'; title.tabIndex = -1;
     names.append(el('p', 'section-label', '시험할 차'), title, tagged(el('p', 'muted'), 'trait')); top.append(carArt, names);
     const courses = tagged(el('div', 'race-courses'), 'courses'); courses.setAttribute('role', 'radiogroup'); courses.setAttribute('aria-label', '코스');
-    const go = el('div', 'race-go'); go.append(tagged(button('출발', 'primary', start), 'start'), el('p', 'muted', '조향: ← → 또는 A·D, 화면 왼쪽·오른쪽을 누르고 있기. 부스트: 스페이스·↑·W(게이지 한 칸). 멈춤: Esc·P. "출발"에 맞춰 부스트를 누르면 로켓 출발.'));
+    const go = el('div', 'race-go'); go.append(tagged(button('출발', 'primary', start), 'start'), el('p', 'muted', FEEL.throttle ? '키보드 — 조향: ← → 또는 A·D. 가속: ↑ 또는 W(누르고 있기). 브레이크: ↓ 또는 S. 부스트: 스페이스(게이지 한 칸). 멈춤: Esc·P. 터치 — 알아서 가속해요. ' + (FEEL.thumb ? '아래 영역을 누른 채 좌우로 끌면 조향, 위로 튕기거나 부스트 버튼을 누르면 부스트. ' : '◀ ▶를 누르고 있으면 조향, 브레이크를 누르는 동안 줄어요. ') + '"출발"에 맞춰 부스트를 누르면 로켓 출발.' : '조향: ← → 또는 A·D, 화면 왼쪽·오른쪽을 누르고 있기. 부스트: 스페이스·↑·W(게이지 한 칸). 멈춤: Esc·P. "출발"에 맞춰 부스트를 누르면 로켓 출발.'));
+    if (RU) go.append(el('p', 'muted', '이번 규칙 — 굽은 길은 굽는 쪽 차선으로 타면 게이지가 차요. 눈길은 짙은 마른 줄을, 요철은 턱이 끊긴 곳을 지나세요. 시험 벽은 부스트를 켜고 들어가면 뚫어요. 부딪히면 손상이 쌓여 최고 속도가 깎여요. 측면 충돌은 깜빡이는 대차를 피하고, 굽잇길은 안쪽을 타고, 오르막은 부스트로 오르고, 고속 주회로는 앞차 뒤에 붙으세요.'));
     setup.append(top, el('h3', '', '코스'), courses, el('h3', '', '보강 소재'), el('p', 'muted', '칸마다 도감에 있는 소재 한 장을 꽂습니다. 재고는 쓰지 않습니다. 구간에 들어서면 그 칸의 소재가 최적 · 통함 · 보통 가운데 무엇인지 알려 줍니다.'), tagged(el('div', 'race-slots'), 'slots'), go);
     const picker = tagged(el('section', 'race-picker'), 'picker'); picker.hidden = true; picker.setAttribute('aria-labelledby', 'race-picker-title');
     // 주행
@@ -763,7 +883,7 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
     hud.append(hudCar, now, gap, spd, pauseBtn);
     const bar = tagged(el('div', 'race-bar'), 'bar'); bar.setAttribute('aria-hidden', 'true'); for (let i = 0; i < 4; i++) bar.append(el('i'));
     const stage = tagged(el('div', 'race-stage'), 'stage'); stage.tabIndex = -1;
-    cv = tagged(el('canvas'), 'cv'); cv.width = W; cv.height = H; cv.setAttribute('aria-label', '뒤에서 따라가는 도로. 좌우로 조향해 장애물을 피하고 앞차를 추월합니다.'); cv.setAttribute('role', 'img');
+    cv = tagged(el('canvas'), 'cv'); cv.width = W; cv.height = H; cv.style.aspectRatio = W + ' / ' + H; cv.setAttribute('aria-label', '뒤에서 따라가는 도로. 좌우로 조향해 장애물을 피하고 앞차를 추월합니다.'); cv.setAttribute('role', 'img');
     g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
     const cut = tagged(el('div', 'race-cutin'), 'cutin'), cutImg = tagged(el('img'), 'cut-img'), cutText = el('p'); cut.hidden = true; cut.setAttribute('role', 'status'); cutImg.alt = '';
     cutText.append(tagged(el('em'), 'cut-tag'), tagged(el('b'), 'cut-title'), tagged(el('span'), 'cut-line')); cut.append(cutImg, cutText);
@@ -772,9 +892,9 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
     const paused = tagged(el('div', 'race-paused'), 'paused'); paused.hidden = true;
     paused.append(el('b', '', '멈춤'), tagged(button('계속 달리기', 'primary', () => pause(false)), 'resume'), button('처음부터', 'secondary', start), button('준비 화면으로', 'secondary', () => toSetup()));
     stage.append(cv, cut, rank, next, popN, count, ban, paused);
-    const pads = el('div', 'race-pads'), left = tagged(button('◀', 'secondary', () => {}), 'left'), right = tagged(button('▶', 'secondary', () => {}), 'right'), boostBtn = tagged(button('부스트', 'primary', boost), 'boost');
-    left.setAttribute('aria-label', '왼쪽으로 조향(누르고 있기)'); right.setAttribute('aria-label', '오른쪽으로 조향(누르고 있기)');
-    pads.append(left, boostBtn, right);
+    if (RU) { const dmg = tagged(el('p', 'race-dmg', '손상 없음'), 'dmg'); dmg.setAttribute('aria-hidden', 'true'); stage.append(dmg); }
+    const pads = el('div', 'race-pads'), boostBtn = tagged(button('부스트', 'primary pad-boost', boost), 'boost');
+    pads.append(boostBtn);
     run.append(hud, bar, stage, pads);
     // 성적서
     const result = tagged(el('section', 'race-result'), 'result'); result.hidden = true; result.setAttribute('aria-labelledby', 'race-sheet-title');
@@ -792,16 +912,33 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
       for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) node.addEventListener(ev, e => { touches.delete(e.pointerId); node.classList.remove('down'); });
       node.addEventListener('contextmenu', e => e.preventDefault());
     };
-    hold(left, () => -1); hold(right, () => 1);
+    if (FEEL.thumb) {
+      const zone = tagged(el('div', 'race-zone'), 'zone'), knob = el('i'), REACH = 52; let pid = null, ox = 0, oy = 0, flicked = false;
+      zone.append(knob, el('span', '', '여기를 누른 채 좌우로 끌어 조향 · 위로 튕기면 부스트'));
+      zone.setAttribute('aria-label', '한 손 조작 영역: 좌우로 끌어 조향, 위로 튕겨 부스트');
+      const end = e => { if (e.pointerId !== pid) return; pid = null; tz.on = false; tz.x = 0; zone.classList.remove('on'); knob.style.translate = ''; };
+      zone.addEventListener('pointerdown', e => { e.preventDefault(); pid = e.pointerId; ox = e.clientX; oy = e.clientY; flicked = false; tz.on = true; tz.x = 0; zone.classList.add('on'); try { zone.setPointerCapture(e.pointerId); } catch {} const r = zone.getBoundingClientRect(); knob.style.left = (e.clientX - r.left) + 'px'; knob.style.top = (e.clientY - r.top) + 'px'; });
+      zone.addEventListener('pointermove', e => {
+        if (e.pointerId !== pid) return;
+        let dx = e.clientX - ox; if (Math.abs(dx) > REACH) { ox = e.clientX - Math.sign(dx) * REACH; dx = Math.sign(dx) * REACH; }      // 끝까지 끈 뒤 되돌리면 바로 반응하도록 기준점이 따라온다
+        tz.x = Math.abs(dx) < 6 ? 0 : dx / REACH;
+        const dy = e.clientY - oy; if (dy < -44 && !flicked) { flicked = true; boost(); } else if (dy > -14) { flicked = false; if (dy > 20) oy = e.clientY - 20; }
+        knob.style.translate = Math.round(dx) + 'px ' + Math.round(clamp(dy, -44, 20)) + 'px';
+      });
+      for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(ev, end);
+      zone.addEventListener('contextmenu', e => e.preventDefault());
+      pads.append(zone);
+    }
+    pads.addEventListener('pointerdown', () => { manual = false; }, true); cv.addEventListener('pointerdown', () => { manual = false; }, true);
     hold(cv, e => { const r = cv.getBoundingClientRect(); return e.clientX - r.left < r.width / 2 ? -1 : 1; });
     built = true;
   }
   const running = () => !!state && state.phase !== 'done' && dialog.dataset.pane === 'run';
-  const KEYMAP = {ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right'};
+  const KEYMAP = {ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ...(FEEL.brake ? {ArrowDown: 'brake', s: 'brake', S: 'brake'} : {}), ...(FEEL.throttle ? {ArrowUp: 'gas', w: 'gas', W: 'gas'} : {})};
   dialog.addEventListener('keydown', e => {
     if (e.key === 'Escape' && picking) { e.preventDefault(); closePicker(); return; }
     if (!running()) return;
-    if (KEYMAP[e.key]) { e.preventDefault(); keys[KEYMAP[e.key]] = true; }
+    if (KEYMAP[e.key]) { e.preventDefault(); keys[KEYMAP[e.key]] = true; manual = true; }
     else if ([' ', 'ArrowUp', 'w', 'W'].includes(e.key) && e.target.tagName !== 'BUTTON') { e.preventDefault(); boost(); }
     else if (['Escape', 'p', 'P'].includes(e.key)) { e.preventDefault(); pause(!state.paused); }
   });
@@ -814,14 +951,30 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
     if (built) { $('picker').hidden = true; $('setup').inert = false; }
     onDismiss(closed);
   });
-  window.addEventListener('blur', () => { keys.left = keys.right = false; touches.clear(); });
+  window.addEventListener('resize', () => { if (built && dialog.open && dialog.dataset.pane === 'run') place(); });
+  window.addEventListener('blur', () => { keys.left = keys.right = keys.brake = keys.gas = false; touches.clear(); brakes.clear(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && running() && !state.paused) pause(true); });
 
   raceProbe.state = () => state && {course: COURSE.key, car: state.car.key, phase: state.phase, paused: state.paused, time: state.time, idx: Math.floor((state.pos + PZ) / SEG), goal: GOAL, x: state.x, speed: state.speed / MAX,
-    gauge: state.gauge, rank: state.rank, next: state.nextText, rivals: state.traffic.filter(c => c.rival).map(c => c.gone ? 0 : c.rank), passes: state.passes, hits: state.hits, boosts: state.boosts, tiers: SECS.map(sec => state.verdict[sec.key].tier), results: state.results.map(r => r.tier), bot: state.bot};
-  raceProbe.advance = (sec = 1, {auto = false} = {}) => {
+    gauge: state.gauge, rank: state.rank, next: state.nextText, rivals: state.traffic.filter(c => c.rival).map(c => c.gone ? 0 : c.rank), passes: state.passes, hits: state.hits, boosts: state.boosts, tiers: SECS.map(sec => state.verdict[sec.key].tier), results: state.results.map(r => r.tier), bot: state.bot,
+    damage: state.damage, wall: state.wall, wallBoost: state.wallBoost, apexT: state.apexT, dryT: state.dryT, ridges: [state.ridgeClean, state.ridgeHits], braking: !!state.braking, size: [W, H]};
+  // 시험용: 지금 코스의 벽·턱·마른 줄 자리(구간 번호)와, 차를 정해진 자리·상태에 놓기(규칙 하나씩 따로 확인하려고). 놓은 판은 자동 조향처럼 저장하지 않는다.
+  raceProbe.course = () => state && {wall: WALL, lanes: LANES, ridges: SEGS.filter(sg => sg.ridge).map(sg => [sg.i, sg.ridge.gap]), dry: SEGS.filter(sg => sg.dry != null && sg.i % 20 === 0).map(sg => [sg.i, sg.dry])};
+  raceProbe.put = ({idx, x, speed, gauge, boostT, damage} = {}) => {
+    if (!state) return null;
+    state.bot = true; state.hold = true;                                   // hold: 조향·부스트 없이 곧게 가속만 한다
+    if (idx != null) { state.pos = idx * SEG - PZ; state.lastIdx = idx; }
+    if (x != null) { state.x = x; state.vx = 0; }
+    if (speed != null) state.speed = speed * MAX;
+    if (gauge != null) state.gauge = gauge;
+    if (boostT != null) state.boostT = boostT;
+    if (damage != null) state.damage = damage;
+    return raceProbe.state();
+  };
+  raceProbe.advance = (sec = 1, {auto = false, mode = ''} = {}) => {
     if (!state) return null;
     if (auto) state.bot = true;
+    if (mode === 'careful' || mode === 'reckless') FEEL.botMode = mode;
     state.paused = false; $('paused').hidden = true;
     for (let i = 0; i < sec * 60 && state && state.phase !== 'done'; i++) step(1 / 60);
     if (state && state.phase !== 'done') draw();

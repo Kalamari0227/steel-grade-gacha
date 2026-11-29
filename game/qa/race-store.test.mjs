@@ -16,7 +16,7 @@ const store = storage => createRaceStore(storage, {cars: CARS, courses: KEYS});
 const ghost = n => Array.from({length: n}, (_, i) => [i * 14.5, 0.1]);
 
 test('keys and medal thresholds', () => {
-  assert.equal(RACE_KEY, 'sgg_game_race_v1');
+  assert.equal(RACE_KEY, 'sgg_game_race_v2');                      // 2판(2026-11-29): 규칙이 바뀌어 새 칸
   assert.notEqual(RACE_KEY, SAVE_KEY);
   assert.deepEqual([GOLD, SILVER], [70, 76]);
   assert.deepEqual([69.99, 70, 70.01, 76, 76.01, 200].map(medalOf), ['gold', 'gold', 'silver', 'silver', 'bronze', 'bronze']);
@@ -58,11 +58,11 @@ test('unknown cars or courses, bad times and bad ghosts are refused without writ
 });
 
 test('broken or foreign stored values are ignored row by row and never thrown', () => {
-  for (const raw of ['', 'not json', 'null', '[]', '{"v":2,"best":{}}', '{"v":1}', '{"v":1,"best":[]}', '{"v":1,"best":null}']) {
+  for (const raw of ['', 'not json', 'null', '[]', '{"v":1,"best":{}}', '{"v":2}', '{"v":2,"best":[]}', '{"v":2,"best":null}']) {
     const s = store(memory({[RACE_KEY]: raw}));
     assert.deepEqual(s.summary('t'), {medals: ['', '', '', ''], fastest: null, runs: 0}, raw);
   }
-  const mixed = JSON.stringify({v: 1, best: {'t:base': {t: 66, ghost: [[0, 0]]}, 't:oval': {t: 'fast', ghost: []}, 'zz:base': {t: 60, ghost: []}, 't:winter': {t: 70}, 'h:safety:x': {t: 70, ghost: []}, 'h:safety': null}});
+  const mixed = JSON.stringify({v: 2, best: {'t:base': {t: 66, ghost: [[0, 0]]}, 't:oval': {t: 'fast', ghost: []}, 'zz:base': {t: 60, ghost: []}, 't:winter': {t: 70}, 'h:safety:x': {t: 70, ghost: []}, 'h:safety': null}});
   const storage = memory({[RACE_KEY]: mixed}), s = store(storage);
   assert.deepEqual(s.summary('t'), {medals: ['gold', '', '', ''], fastest: 66, runs: 1});
   assert.deepEqual(s.summary('h').runs, 0);
@@ -95,6 +95,18 @@ test('economy is untouched: recording races leaves the main save bytes, state an
   assert.deepEqual([...storage.map.keys()].sort(), [RACE_KEY, SAVE_KEY].sort());
   assert.equal(JSON.stringify(createEngine({storage}).state()), before);
   assert.deepEqual(s.summary('d'), {medals: ['gold', 'gold', 'gold', 'gold'], fastest: 64, runs: 4});
+});
+
+test('the first edition records (v1 slot) are never read, written or removed', () => {
+  // 2판은 새 칸에서 새로 시작한다. 옛 칸의 기록은 메달로 보이지 않고, 새 기록을 써도 바이트까지 그대로 남는다.
+  const OLD = 'sgg_game_race_v1', old = JSON.stringify({v: 1, best: {'t:base': {t: 66, ghost: [[0, 0]]}}});
+  const storage = memory({[OLD]: old}), s = store(storage);
+  assert.equal(s.best('t', 'base'), null);
+  assert.deepEqual(s.summary('t'), {medals: ['', '', '', ''], fastest: null, runs: 0});
+  assert.equal(s.record('t', 'base', 80, ghost(40)).previous, null);
+  assert.equal(storage.getItem(OLD), old);
+  assert.deepEqual(storage.writes, [RACE_KEY]);
+  assert.deepEqual(JSON.parse(storage.getItem(RACE_KEY)).v, 2);
 });
 
 test('the module imports nothing and never names the main save, stock or scrap', () => {

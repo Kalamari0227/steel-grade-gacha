@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>달리는 느낌 시안 · 달려 보기</title>
+<!-- 시안 U0(2026-11-28). 본편의 스타일·자료·그림을 그대로 읽고, 주행 코드는 이 폴더의 사본(race-feel.mjs)을 쓴다.
+     기록은 이 탭의 메모리에만 두고 저장하지 않는다. 새 그림·폰트·소리 파일은 없다.
+     주소: ?v=now(본편 그대로) | ?v=new&layout=a|b&hit=a|b[&bands=0][&roadside=0][&lines=0][&auto=1] -->
+<link rel="stylesheet" href="../../../game/public/prototype.css">
+<style>
+html,body{margin:0;height:100%;background:#e8eaeb}
+#race-dialog.feel .race-run{--w:var(--feel-w);display:flex;flex-direction:column;align-items:center;gap:4px;padding:calc(6px + env(safe-area-inset-top)) 0 env(safe-area-inset-bottom);position:relative}
+#race-dialog.feel .race-hud{width:min(100% - 20px,var(--w))}
+#race-dialog.feel .race-bar{width:min(100% - 20px,var(--w))}
+#race-dialog.feel .race-stage{flex:none;box-shadow:0 2px 0 var(--ink),0 -2px 0 var(--ink)}
+/* 팝업: 화면 가운데(앞차 순위표 자리)에서 왼쪽 아래 게이지 위로 */
+#race-dialog.feel .race-pop{left:2%;top:auto;bottom:9%;translate:none;padding:2px 8px;background:var(--ink);color:#f8f8f5;text-shadow:none;box-shadow:inset 3px 0 0 var(--signal);font-size:clamp(12px,3.2vw,16px);line-height:1.4}
+/* 조작: 엄지가 닿는 화면 아래에 크게 */
+#race-dialog.feel .race-pads{flex:1;min-height:132px;max-height:300px;margin-top:auto;width:min(100%,var(--w));padding:8px 10px calc(8px + env(safe-area-inset-bottom));gap:8px;box-sizing:border-box}
+#race-dialog.feel .race-pads button{min-height:0;height:100%;padding:0;font-size:26px;white-space:nowrap}
+#race-dialog.feel .race-pads .pad-boost,#race-dialog.feel .race-pads .pad-brake{font-size:15px;font-weight:900}
+#race-dialog.feel .race-pads .pad-brake.down{background:var(--stamp);color:#fff}
+#race-dialog.feel .pad-l{grid-area:l}#race-dialog.feel .pad-r{grid-area:r}#race-dialog.feel .pad-boost{grid-area:b}#race-dialog.feel .pad-brake{grid-area:k}
+/* 배치 A: 왼손 조향, 오른손 브레이크·부스트 */
+#race-dialog.feel[data-layout=a] .race-pads{grid-template-columns:1fr 1fr 16px 1fr 1fr;grid-template-areas:"l r . k b"}
+/* 배치 B: 양 끝 조향, 가운데 위 부스트·아래 브레이크 */
+#race-dialog.feel[data-layout=b] .race-pads{grid-template-columns:1fr minmax(104px,.8fr) 1fr;grid-template-rows:1fr 1fr;grid-template-areas:"l b r" "l k r"}
+/* 배치 C(한 손): 위에 부스트 띠, 아래 전부가 끌어서 조향하는 영역. 브레이크 버튼은 없다(키보드 ↓·S는 그대로) */
+#race-dialog.feel[data-layout=c] .race-pads{grid-template-columns:1fr;grid-template-rows:52px 1fr;grid-template-areas:"b" "z"}
+#race-dialog.feel[data-layout=c] .pad-l,#race-dialog.feel[data-layout=c] .pad-r,#race-dialog.feel[data-layout=c] .pad-brake{display:none}
+.race-zone{grid-area:z;position:relative;overflow:hidden;display:grid;place-items:center;padding:0 16px;background:var(--panel);box-shadow:inset 0 0 0 1.5px var(--ink);color:var(--muted);font:700 13px/1.4 var(--display);text-align:center;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:grab}
+.race-zone::before{content:"◀";position:absolute;left:14px;top:50%;translate:0 -50%;font-size:20px;opacity:.35}
+.race-zone::after{content:"▶";position:absolute;right:14px;top:50%;translate:0 -50%;font-size:20px;opacity:.35}
+.race-zone i{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;background:var(--ink);opacity:0;pointer-events:none}
+.race-zone.on i{opacity:.85}
+.race-zone.on span{opacity:.25}
+#race-dialog.feel.wide[data-layout=c] .race-pads{left:auto;right:0;width:44%;height:46%;grid-template-columns:1fr;grid-template-rows:44px 1fr}
+#race-dialog.feel.wide[data-layout=c] .race-pads{z-index:1;width:38%;height:40%}
+#race-dialog.feel.wide[data-layout=c] .race-zone{pointer-events:auto;background:transparent;box-shadow:inset 0 0 0 1.5px rgba(248,248,245,.55);color:transparent}
+#race-dialog.feel.wide[data-layout=c] .race-zone::before,#race-dialog.feel.wide[data-layout=c] .race-zone::after{color:#f8f8f5;opacity:.7}
+#race-dialog.feel .race-paused{z-index:3}
+/* 가로 화면: 조작을 주행 화면 아래쪽 양 끝에 겹친다 */
+#race-dialog.feel.wide .race-pads{position:absolute;left:0;right:0;bottom:calc(6px + env(safe-area-inset-bottom));width:auto;max-height:none;min-height:0;height:34%;margin:0;padding:0 10px;pointer-events:none}
+#race-dialog.feel.wide .race-pads button{pointer-events:auto;opacity:.82}
+#race-dialog.feel.wide[data-layout=a] .race-pads{grid-template-columns:88px 88px 1fr 88px 88px}
+#race-dialog.feel.wide[data-layout=b] .race-pads{grid-template-columns:96px 1fr 96px 96px;grid-template-rows:1fr;grid-template-areas:"l . k r" ;}
+#race-dialog.feel.wide[data-layout=b] .race-pads .pad-boost{grid-area:auto;position:absolute;right:10px;bottom:calc(100% + 8px);width:96px;height:44px}
+.feel-note{position:fixed;left:0;right:0;bottom:0;z-index:0;margin:0;padding:12px;font:13px/1.5 system-ui,sans-serif;color:#57606a;text-align:center}
+</style>
+</head>
+<body>
+<p class="feel-note" id="note">불러오는 중…</p>
+<dialog id="race-dialog" aria-labelledby="race-title"></dialog>
+<script type="module">
+const q = new URLSearchParams(location.search), isNew = q.get('v') === 'new', on = k => q.get(k) !== '0';
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const dialog = document.querySelector('#race-dialog'), note = document.querySelector('#note');
+let sizeKey = '';
+if (isNew) {
+  // 안쪽 도트 한 칸이 기기 화소의 정수배가 되도록 가로 도트 수를 화면에 맞춘다(본편은 320 고정을 1.14배 같은 비율로 늘린다).
+  const dpr = window.devicePixelRatio || 1, vw = Math.min(innerWidth, 900), vh = innerHeight, wide = vw > vh;
+  const availH = vh - 70 - (wide ? 0 : 140);
+  let cssW = vw; const ratio = clamp(availH / cssW, 0.5, 1); if (availH / cssW < 0.5) cssW = availH / 0.5;
+  const n = Math.max(1, Math.round(cssW * dpr / 360)), w = Math.floor(cssW * dpr / n), h = Math.round(w * ratio);
+  globalThis.RACE_FEEL = {w, h, bands: on('bands'), roadside: on('roadside'), lines: on('lines'), hit: q.get('hit') === 'b' ? 'b' : 'a', brake: true, throttle: true, auto: q.get('auto') === '1'};
+  dialog.classList.add('feel'); dialog.classList.toggle('wide', wide); const layout = ['a', 'b', 'c'].includes(q.get('layout')) ? q.get('layout') : 'c'; dialog.dataset.layout = layout; globalThis.RACE_FEEL.thumb = layout === 'c';
+  dialog.style.setProperty('--feel-w', (w * n / dpr) + 'px');
+  sizeKey = innerWidth + 'x' + innerHeight;
+} else if (q.get('auto') === '1') globalThis.RACE_FEEL = {auto: true};
+try {
+  const base = '../../../game/public/';
+  const data = await (await fetch(base + 'data.json')).json();
+  for (const a of Object.values(data.assets)) if (a.image) a.image = base + a.image;      // 그림 경로를 이 폴더 기준으로
+  const {createRace} = await import('./race-feel.mjs');
+  const best = new Map();                                                                  // 기록은 이 탭 안에서만
+  const store = {
+    best: (car, course) => best.get(car + ':' + course) || null,
+    record(car, course, t, ghost) { const id = car + ':' + course, prev = best.get(id) || null, improved = !prev || t < prev.t; if (improved) best.set(id, {t, medal: '', ghost}); return {ok: true, improved, previous: prev?.t ?? null, medal: ''}; }
+  };
+  const owned = Object.fromEntries(data.cards.map(c => [c.id, true]));                     // 시안에서는 모든 소재를 고를 수 있다
+  const race = createRace(data, {owned: () => owned, store, sfx() {}, onDismiss() { if (window.top === window) location.href = './index.html'; }});
+  const car = data.cars.find(c => c.key === q.get('car')) || data.cars[0];
+  race.open(car.key);
+  note.textContent = '';
+  if (q.get('auto') === '1') dialog.querySelector('[data-r="start"]').click();
+  // 화면을 돌리거나 크기를 바꾸면 도트 수를 다시 잡아야 해서 새로 연다(시안 한정. 본편에 넣을 때는 다시 그리게 만든다).
+  if (isNew) { let timer = 0; addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => { if (innerWidth + 'x' + innerHeight !== sizeKey) location.reload(); }, 400); }); }
+} catch (e) { note.textContent = '불러오지 못했어요: ' + e.message + ' (저장소 루트를 정적 서버로 열어야 해요)'; }
+</script>
+</body>
+</html>

@@ -7,7 +7,7 @@ import {createEngine} from '../src/engine.mjs';
 // 확장 A(주행 시험장, 관문 4): 차 상세의 입구, 준비 화면(코스·가진 소재만), 주행 조작·멈춤, 성적서와 기록, 본편 세이브 불변, 넘침.
 // 저장은 미리 심는다(stage2.spec.mjs와 같은 방식). 주행은 race.mjs가 내보내는 시험용 손잡이(raceProbe)로 고정 간격만큼 앞으로 돌린다.
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const key='sgg_game_save_v1', raceKey='sgg_game_race_v1';
+const key='sgg_game_save_v1', raceKey='sgg_game_race_v2', oldRaceKey='sgg_game_race_v1';   // 2판: 기록은 새 칸에. 옛 칸은 그대로 둔다
 const fresh=createEngine({storage:{getItem:()=>null,setItem(){}}}).state();
 const data=JSON.parse(await fs.readFile(path.join(root,'public/data.json'),'utf8'));
 const CARS=data.cars;
@@ -111,6 +111,16 @@ test('run: keys steer, boost and pause; Escape and a hidden tab pause instead of
   let s=await probe(page,'advance',3.2);
   expect([s.phase,s.course,s.car,s.bot]).toEqual(['go','base',CARS[0].key,false]);
   expect(s.tiers).toEqual([1,2,2,2]);                                                // 우박 통함, 염수·충돌 벽·요철 최적
+  // 2판: 키보드는 ↑(또는 W)를 누르는 동안만 가속한다. 누르지 않으면 서 있고, ↑는 부스트가 아니다.
+  expect(s.speed).toBe(0);expect(s.size[0]).toBeGreaterThanOrEqual(200);
+  s=await probe(page,'advance',1.5);
+  expect(s.speed).toBe(0);
+  await expect(r(page,'pop')).toHaveText('↑ 또는 W를 눌러 가속');
+  await page.keyboard.down('ArrowUp');s=await probe(page,'advance',1.5);
+  expect(s.speed).toBeGreaterThan(0.3);expect(s.boosts).toBe(0);
+  await page.keyboard.down('ArrowDown');const fast=s.speed;s=await probe(page,'advance',0.4);await page.keyboard.up('ArrowDown');   // ↓는 브레이크
+  expect(s.braking).toBe(true);expect(s.speed).toBeLessThan(fast);
+  s=await probe(page,'advance',1);expect(s.braking).toBe(false);
   await page.keyboard.down('ArrowLeft');s=await probe(page,'advance',0.6);await page.keyboard.up('ArrowLeft');
   expect(s.x).toBeLessThan(-0.2);
   await page.keyboard.down('d');s=await probe(page,'advance',1.2);await page.keyboard.up('d');
@@ -125,8 +135,11 @@ test('run: keys steer, boost and pause; Escape and a hidden tab pause instead of
   expect((await probe(page,'state')).paused).toBe(true);
   await r(page,'resume').click();
   await expect(r(page,'paused')).toBeHidden();
+  await page.keyboard.up('ArrowUp');s=await probe(page,'advance',3);const coasting=s.speed;       // 멈춤이 키를 풀었다: 부스트가 끝난 뒤에는 가속을 떼면 서서히 느려진다
+  s=await probe(page,'advance',1);expect(s.speed).toBeLessThan(coasting);
   await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));delete document.hidden;});
   await expect(r(page,'paused')).toBeVisible();
+  await page.keyboard.down('w');                                                      // 멈춤이 키를 풀었으니 가속을 다시 누른다
   s=await probe(page,'advance',900);                                                  // 조향 없이 끝까지(길 밖으로 밀려 느리다)
   expect(s.phase).toBe('done');
   await expect(race(page)).toHaveAttribute('data-pane','result');
@@ -144,7 +157,8 @@ test('run: keys steer, boost and pause; Escape and a hidden tab pause instead of
   expect(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('sgg_game_')).sort())).toEqual([raceKey,key].sort());
   // 다시 달려 더 느리면 기록은 그대로다
   await r(page,'again').click();
-  await probe(page,'advance',3.2);await probe(page,'advance',1200);
+  await probe(page,'advance',3.2);await page.keyboard.down('w');await probe(page,'advance',40);await page.keyboard.up('w');   // 중간에 가속을 떼어 더 느린 판
+  await probe(page,'advance',20);await page.keyboard.down('w');await probe(page,'advance',1200);await page.keyboard.up('w');
   await expect(r(page,'best')).toContainText('이 차의 이 코스 최고 기록');
   expect(JSON.parse(await stored(page,raceKey)).best[CARS[0].key+':base'].t).toBe(rec.best[CARS[0].key+':base'].t);
   // 닫으면 차 상세로: 기록 줄과 초점, 뒤로 가기, 차고 선반의 메달
@@ -200,6 +214,120 @@ test('rank display: only rivals carry a rank, the gap to the next rival is shown
   expect(seen).toBe(1);
   await expect(r(page,'next')).toHaveText('선두');
   await expect(r(page,'rank')).toHaveText('1위/6');
+  expect(await stored(page,raceKey)).toBeNull();
+});
+
+// ── 2판(2026-11-29) 규칙·조작 ──
+test('second edition rules: the careful automatic run saves a boost for the wall and takes less damage than the reckless one',async({page})=>{
+  test.setTimeout(120000);
+  await open(page);await toSetup(page,CARS[1].key);                                  // 소재는 표준 강판(세 칸 모두 보통)
+  await r(page,'start').click();
+  await expect(r(page,'dmg')).toHaveText('손상 없음');
+  await probe(page,'advance',3.2);
+  const careful=await probe(page,'advance',400,{auto:true,mode:'careful'});
+  expect(careful.phase).toBe('done');expect(careful.tiers).toEqual([0,0,0,0]);
+  expect([careful.wall,careful.wallBoost]).toEqual(['ok',true]);                     // 보통 소재: 부스트를 켜고 들어가 뚫었다
+  expect(careful.ridges[0]).toBeGreaterThan(careful.ridges[1]);                      // 턱은 끊긴 곳으로 더 많이
+  expect(careful.dryT).toBeGreaterThan(5);expect(careful.apexT).toBeGreaterThan(3);
+  await expect(r(page,'detail')).toContainText('손상 '+Math.round(careful.damage*10)/10+'(최고 속도 −'+Math.round(careful.damage)+'%)');
+  await expect(r(page,'lines').locator('.did').nth(2)).toHaveText('부스트로 뚫었지만 앞이 찌그러졌어요.');
+  await r(page,'again').click();
+  await probe(page,'advance',3.2);
+  const reckless=await probe(page,'advance',400,{auto:true,mode:'reckless'});
+  expect(reckless.phase).toBe('done');
+  expect(reckless.damage).toBeGreaterThan(careful.damage);
+  expect(reckless.damage).toBeLessThanOrEqual(10);
+  expect(reckless.ridges[1]).toBeGreaterThan(careful.ridges[1]);
+  expect(await stored(page,raceKey)).toBeNull();                                     // 자동 조향은 저장하지 않는다
+});
+
+test('second edition rules one by one: wall with and without boost, ridge gap, dry line, damage caps top speed',async({page})=>{
+  test.setTimeout(60000);
+  await open(page);await toSetup(page,CARS[1].key);                                  // 표준 강판(보통)
+  await r(page,'start').click();
+  await probe(page,'advance',3.2);
+  const co=await probe(page,'course');
+  expect(co.wall).toBeGreaterThan(0);expect(co.ridges.length).toBeGreaterThan(8);expect(co.dry.length).toBeGreaterThan(20);
+  // 벽: 부스트 없이 받으면 거의 멈추고 손상 3
+  await probe(page,'put',{idx:co.wall-30,x:0,speed:0.9,gauge:0,boostT:0,damage:0});
+  let s=await probe(page,'advance',0.8);
+  expect([s.wall,s.wallBoost,s.damage]).toEqual(['fair',false,3]);expect(s.speed).toBeLessThan(0.35);
+  await expect(r(page,'dmg')).toHaveText('손상 3 · 최고 속도 −3%');
+  // 벽: 부스트를 켜고 들어가면 뚫고 손상 1
+  await r(page,'pause').click();await race(page).getByRole('button',{name:'처음부터'}).click();
+  await probe(page,'advance',3.2);
+  await probe(page,'put',{idx:co.wall-30,x:0,speed:0.9,gauge:0,boostT:2,damage:0});
+  s=await probe(page,'advance',0.8);
+  expect([s.wall,s.wallBoost,s.damage]).toEqual(['ok',true,1]);expect(s.speed).toBeGreaterThan(0.5);
+  // 턱: 끊긴 곳은 그대로, 다른 차선은 느려지고 손상 0.25
+  await r(page,'pause').click();await race(page).getByRole('button',{name:'처음부터'}).click();
+  await probe(page,'advance',3.2);
+  const [ri,gap]=co.ridges[0], other=(gap+1)%3;
+  await probe(page,'put',{idx:ri-20,x:co.lanes[gap],speed:0.8,damage:0});
+  s=await probe(page,'advance',0.6);
+  expect(s.ridges).toEqual([1,0]);expect(s.damage).toBe(0);
+  const [ri2]=co.ridges.find(([i,g2])=>i>s.idx+10&&g2!==other)||co.ridges[1];
+  await probe(page,'put',{idx:ri2-20,x:co.lanes[other],speed:0.8,damage:0});
+  const fast=(await probe(page,'state')).speed;
+  s=await probe(page,'advance',0.6);
+  expect(s.ridges[1]).toBe(1);expect(s.damage).toBe(0.25);expect(s.speed).toBeLessThan(fast);
+  // 마른 줄 위에서는 시간이 쌓인다
+  const [di,dx]=co.dry.find(([i])=>co.dry.some(([j,x2])=>j===i+40&&x2===co.dry.find(([k])=>k===i)[1]));
+  await probe(page,'put',{idx:di,x:dx,speed:0.7});
+  const d0=(await probe(page,'state')).dryT;
+  s=await probe(page,'advance',0.2);                                                   // 조향 없이 굽은 길에 밀리기 전의 짧은 동안
+  expect(s.dryT-d0).toBeGreaterThan(0.15);
+  await probe(page,'put',{idx:di,x:dx>0?dx-0.62:dx+0.62,speed:0.7});                   // 줄 밖(옆 차선)에서는 쌓이지 않는다
+  const d1=(await probe(page,'state')).dryT;
+  s=await probe(page,'advance',0.2);
+  expect(s.dryT).toBe(d1);
+  // 손상 10이면 최고 속도가 10% 깎인다(출발 직선)
+  await r(page,'pause').click();await race(page).getByRole('button',{name:'처음부터'}).click();
+  await probe(page,'advance',3.2);
+  await probe(page,'put',{idx:20,x:0,speed:0,gauge:0,damage:10});
+  s=await probe(page,'advance',1.4);
+  expect(s.speed).toBeGreaterThan(0.2);expect(s.speed).toBeLessThanOrEqual(0.9+1e-6);
+  await probe(page,'put',{idx:20,x:0,speed:1.2,gauge:0,damage:10});
+  s=await probe(page,'advance',0.8);
+  expect(s.speed).toBeLessThanOrEqual(0.9+1e-6);
+  expect(await stored(page,raceKey)).toBeNull();
+});
+
+test('one thumb: dragging the pad steers by how far it is dragged, a flick up boosts, and touch drives itself without a brake',async({page})=>{
+  test.setTimeout(60000);
+  await page.setViewportSize({width:390,height:844});
+  await open(page);await toSetup(page);
+  await r(page,'start').click();
+  await expect(race(page).locator('.race-pads button:visible')).toHaveCount(1);       // 버튼은 부스트 하나. 브레이크 버튼은 없다
+  const zone=r(page,'zone'), box=await zone.boundingBox(), cx=box.x+box.width/2, cy=box.y+box.height/2;
+  const fire=(type,x,y)=>zone.evaluate((n,{type,x,y})=>n.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:5,clientX:x,clientY:y})),{type,x,y});
+  await probe(page,'advance',3.2);
+  await fire('pointerdown',cx,cy);
+  let s=await probe(page,'advance',3);
+  expect(s.speed).toBeGreaterThan(0.5);expect(Math.abs(s.x)).toBeLessThan(0.3);        // 손을 대기만 하면 알아서 가속하고 곧게 간다
+  await fire('pointermove',cx+20,cy);const a=(await probe(page,'advance',0.5)).x;
+  await fire('pointermove',cx,cy);await probe(page,'advance',0.3);const mid=(await probe(page,'state')).x;
+  await fire('pointermove',cx+52,cy);const b=(await probe(page,'advance',0.5)).x-mid;
+  expect(a).toBeGreaterThan(0.05);expect(b).toBeGreaterThan(a*1.5);                    // 많이 끌수록 많이 꺾인다
+  await fire('pointermove',cx-60,cy);s=await probe(page,'advance',1.2);
+  expect(s.x).toBeLessThan(mid);
+  const before=s.boosts;
+  await fire('pointermove',cx-60,cy-60);s=await probe(page,'advance',0.1);
+  expect(s.boosts).toBe(before+1);                                                     // 위로 튕기면 부스트
+  await fire('pointermove',cx-60,cy-70);expect((await probe(page,'advance',0.1)).boosts).toBe(before+1);   // 한 번 튕기면 한 번만
+  await fire('pointerup',cx,cy);
+  await expect(zone).toHaveClass('race-zone');
+  expect((await probe(page,'state')).braking).toBe(false);
+});
+
+test('first edition records in the old slot are left alone and not shown',async({page})=>{
+  const old=JSON.stringify({v:1,best:{[CARS[0].key+':base']:{t:66,ghost:[[0,0],[10,0]]}}});
+  await page.addInitScript(({k,raw})=>{if(!sessionStorage.getItem('old-seeded')){sessionStorage.setItem('old-seeded','1');localStorage.setItem(k,raw);}},{k:oldRaceKey,raw:old});
+  await open(page);
+  await expect(card(page,CARS[0].key).locator('.race-mark[data-medal="none"]')).toHaveCount(4);
+  await toSetup(page);
+  await expect(race(page).locator('.race-course[data-course="base"] .race-rec')).toContainText('기록 없음');
+  expect(await stored(page,oldRaceKey)).toBe(old);
   expect(await stored(page,raceKey)).toBeNull();
 });
 

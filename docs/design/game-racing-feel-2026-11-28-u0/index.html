@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>달리는 느낌 · 시안 U0</title>
+<style>
+:root{--paper:#e8eaeb;--panel:#f8f8f5;--ink:#14181d;--muted:#57606a;--signal:#f5b700;--display:"Noto Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box;margin:0}
+body{background:var(--paper);color:var(--ink);font:400 14px/1.55 var(--display);padding:16px;max-width:1120px;margin:0 auto}
+h1{font-size:20px;font-weight:900;border-bottom:2px solid var(--ink);padding-bottom:6px}
+h2{font-size:16px;font-weight:900;margin-top:22px;padding-top:8px;border-top:2px solid var(--ink)}
+h3{font-size:14px;font-weight:900}
+.tag{font:600 10px/1.3 var(--mono);letter-spacing:.14em;color:var(--muted)}
+.lead{color:var(--muted);max-width:84ch;margin:8px 0;font-size:13px}
+.lead b,li b{color:var(--ink)}
+ul{padding-left:18px;color:var(--muted);font-size:13px;max-width:84ch}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:20px;margin-top:10px;justify-items:center}
+.pair figure{display:grid;gap:6px;width:100%;max-width:392px}
+.pair iframe{width:100%;aspect-ratio:390/760;border:1px solid var(--ink);background:#fff}
+.pair figcaption{font-weight:900}
+.pair figcaption small{display:block;font-weight:400;color:var(--muted)}
+form{display:grid;gap:10px;margin-top:10px;padding:12px;background:var(--panel);box-shadow:0 0 0 1px var(--ink);max-width:720px}
+fieldset{border:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 16px}
+legend{font-weight:900;padding:0;margin-bottom:2px}
+label{display:inline-flex;gap:6px;align-items:center;min-height:32px}
+.go{display:inline-block;padding:12px 18px;background:var(--signal);color:var(--ink);font-weight:900;text-decoration:none;box-shadow:0 0 0 1.5px var(--ink);text-align:center}
+.plain{display:inline-block;padding:12px 18px;background:var(--panel);color:var(--ink);font-weight:800;text-decoration:none;box-shadow:0 0 0 1.5px var(--ink)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+table{border-collapse:collapse;font-size:13px;margin-top:8px;max-width:84ch}
+td,th{border-top:1px solid #c9ced2;padding:6px 10px 6px 0;text-align:left;vertical-align:top}
+th{font-weight:900;white-space:nowrap}
+.note{margin-top:22px;border-top:2px solid var(--ink);padding-top:8px;font-size:13px;color:var(--muted);max-width:84ch}
+</style>
+</head>
+<body>
+<p class="tag">STEEL COMPANION · 확장 A 2판 · 1단계 · U0 · 2026-11-28</p>
+<h1>달리는 느낌 시안</h1>
+<p class="lead">"밋밋하고 엉성하다"는 말 가운데 <b>규칙과 상관없이 고칠 수 있는 부분</b>만 먼저 손봤어요. 왼쪽은 본편 그대로, 오른쪽은 시안이에요. 둘 다 같은 코스를 자동 조향으로 달려요. 본편 파일은 건드리지 않았고, 새 그림·폰트·소리 파일은 없어요.</p>
+
+<div class="pair">
+  <figure><iframe title="지금(본편 그대로)" src="./play.html?v=now&auto=1" loading="lazy"></iframe><figcaption>지금<small>본편 주행 코드 그대로(커밋 a5b5983)</small></figcaption></figure>
+  <figure><iframe id="demo" title="시안" src="./play.html?v=new&layout=c&hit=a&auto=1" loading="lazy"></iframe><figcaption>시안<small>아래에서 고른 대로 바뀌어요</small></figcaption></figure>
+</div>
+
+<h2>바꾼 것</h2>
+<table>
+<tr><th>속도감</th><td>도로·잔디의 띠 두 색을 더 다르게 했어요. 길 양쪽에 시선 유도봉을 촘촘히 세우고 풍경을 길 가까이에 더 놓았어요. 빨리 달리면 화면 가장자리에 속도선이 생겨요.</td></tr>
+<tr><th>화면 크기</th><td>주행 화면을 화면 폭에 꽉 채우고 세로로도 키웠어요. 도트 한 칸이 기기 화소의 정수배가 되게 도트 수를 화면에 맞춰서 도트 크기가 고르게 나와요(본편은 320×200을 1.14배처럼 어중간하게 늘려요).</td></tr>
+<tr><th>조작</th><td>버튼을 엄지가 닿는 화면 아래에 크게 놓았어요. <b>브레이크 자리</b>를 넣었어요. 지금은 누르면 속도만 줄어요. 브레이크를 쓰는 규칙은 2단계에서 정해요.</td></tr>
+<tr><th>가속과 부스트</th><td>둘을 갈랐어요. 키보드는 <b>↑ 또는 W를 누르는 동안만 가속</b>하고 떼면 서서히 느려져요. 브레이크는 ↓ 또는 S, <b>부스트는 스페이스</b>예요. 터치는 지금처럼 알아서 가속해요. 최고 속도는 같아요.</td></tr>
+<tr><th>글자 겹침</th><td>"스침! 게이지 +" 같은 알림을 화면 가운데에서 왼쪽 아래 게이지 위로 옮겼어요. 앞차 순위표와 겹치지 않아요.</td></tr>
+<tr><th>부딪힘 표시</th><td>차 전체가 흰색으로 깜빡이던 것을 바꿨어요. 두 가지 가운데 골라 주세요.</td></tr>
+</table>
+
+<h2>골라서 보기</h2>
+<form id="pick">
+  <fieldset><legend>버튼 배치</legend>
+    <label><input type="radio" name="layout" value="c" checked> C · 한 손: 아래 영역을 누른 채 좌우로 끌어 조향, 위로 튕기면 부스트 (브레이크 버튼 없음)</label>
+    <label><input type="radio" name="layout" value="a"> A · 왼손 조향(◀ ▶), 오른손 브레이크·부스트</label>
+    <label><input type="radio" name="layout" value="b"> B · 양 끝 조향, 가운데 부스트·브레이크</label>
+  </fieldset>
+  <fieldset><legend>부딪힘 표시</legend>
+    <label><input type="radio" name="hit" value="a" checked> 가 · 색은 그대로, 차가 좌우로 덜컹하고 후미등이 켜져요</label>
+    <label><input type="radio" name="hit" value="b"> 나 · 차 색이 밝아졌다 돌아와요(흰색까지는 안 가요)</label>
+  </fieldset>
+  <fieldset><legend>속도감 (끄고 켜서 견줘 보기)</legend>
+    <label><input type="checkbox" name="bands" checked> 띠 대비</label>
+    <label><input type="checkbox" name="roadside" checked> 길가 물건</label>
+    <label><input type="checkbox" name="lines" checked> 속도선</label>
+  </fieldset>
+  <div class="acts"><a class="go" id="play" href="./play.html?v=new&layout=c&hit=a">이 설정으로 직접 달려 보기</a><a class="plain" href="./play.html?v=now">지금 것으로 달려 보기</a></div>
+</form>
+<p class="lead">직접 달릴 때는 창을 휴대폰처럼 좁고 길게 하거나, 가로로 넓게 해서 둘 다 봐 주세요. 가로 화면에서는 버튼이 주행 화면 아래쪽 양 끝에 겹쳐요.</p>
+
+<h2>정해 주실 것</h2>
+<ul>
+<li><b>조작 배치</b>: 한 손 C, 두 손 A·B 가운데 어느 쪽인지. C라면 끄는 폭과 튕기는 감도가 맞는지.</li>
+<li><b>부딪힘 표시</b>: 가와 나 가운데 어느 쪽인지.</li>
+<li><b>속도감</b>: 띠·길가 물건·속도선 가운데 과한 것이 있는지.</li>
+<li><b>화면 크기</b>: 세로로 키운 화면이 괜찮은지. 길이 전보다 가파르게 보여요.</li>
+</ul>
+
+<p class="note">이 시안에서 하지 않은 것: 내 차 그림 다듬기(4단계), 구간 사건 그림과 브레이크 규칙(2단계). 왼쪽 안내 띠의 글자가 잘려 보이던 것은 들어오는 움직임 도중의 모습이었고 버그가 아니었어요. 시선 유도봉은 코드로 그린 새 도트예요. 본편에 넣으려면 이 시안에서 승인해 주셔야 해요. 기록은 이 탭 안에서만 남고 저장하지 않아요.</p>
+
+<script>
+const form = document.querySelector('#pick'), demo = document.querySelector('#demo'), play = document.querySelector('#play');
+form.addEventListener('change', () => {
+  const f = new FormData(form), q = new URLSearchParams({v: 'new', layout: f.get('layout'), hit: f.get('hit')});
+  for (const k of ['bands', 'roadside', 'lines']) if (!f.get(k)) q.set(k, '0');
+  play.href = './play.html?' + q; demo.src = './play.html?' + q + '&auto=1';
+});
+</script>
+</body>
+</html>

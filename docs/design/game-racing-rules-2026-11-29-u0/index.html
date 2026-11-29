@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>주행 규칙 · 시제품 U0</title>
+<style>
+:root{--paper:#e8eaeb;--panel:#f8f8f5;--ink:#14181d;--muted:#57606a;--signal:#f5b700;--display:"Noto Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box;margin:0}
+body{background:var(--paper);color:var(--ink);font:400 14px/1.55 var(--display);padding:16px;max-width:1120px;margin:0 auto}
+h1{font-size:20px;font-weight:900;border-bottom:2px solid var(--ink);padding-bottom:6px}
+h2{font-size:16px;font-weight:900;margin-top:22px;padding-top:8px;border-top:2px solid var(--ink)}
+.tag{font:600 10px/1.3 var(--mono);letter-spacing:.14em;color:var(--muted)}
+.lead{color:var(--muted);max-width:84ch;margin:8px 0;font-size:13px}
+.lead b,li b,td b{color:var(--ink)}
+ul{padding-left:18px;color:var(--muted);font-size:13px;max-width:84ch}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.go{display:inline-block;padding:12px 18px;background:var(--signal);color:var(--ink);font-weight:900;text-decoration:none;box-shadow:0 0 0 1.5px var(--ink)}
+.plain{display:inline-block;padding:12px 18px;background:var(--panel);color:var(--ink);font-weight:800;text-decoration:none;box-shadow:0 0 0 1.5px var(--ink)}
+table{border-collapse:collapse;font-size:13px;margin-top:8px;max-width:92ch}
+td,th{border-top:1px solid #c9ced2;padding:6px 12px 6px 0;text-align:left;vertical-align:top}
+th{font-weight:900;white-space:nowrap}
+thead th{border-top:0;color:var(--muted);font-weight:700}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:20px;margin-top:10px;justify-items:center}
+.pair figure{display:grid;gap:6px;width:100%;max-width:392px}
+.pair iframe{width:100%;aspect-ratio:390/760;border:1px solid var(--ink);background:#fff}
+.pair figcaption{font-weight:900}
+.pair figcaption small{display:block;font-weight:400;color:var(--muted)}
+.note{margin-top:22px;border-top:2px solid var(--ink);padding-top:8px;font-size:13px;color:var(--muted);max-width:84ch}
+</style>
+</head>
+<body>
+<p class="tag">STEEL COMPANION · 확장 A 2판 · 2단계 · U0 · 2026-11-29</p>
+<h1>주행 규칙 시제품</h1>
+<p class="lead">뼈대는 <b>"소재가 여유를 주고, 운전이 그 여유를 쓴다"</b>예요. 전에는 구간에 들어서면 소재 등급으로 결과가 정해졌어요. 이제는 구간마다 직접 할 일이 있고, 소재가 좋을수록 실수해도 덜 잃어요. 모든 규칙은 <b>조향과 부스트만으로</b> 풀 수 있어요(한 손 조작). 네 코스의 여덟 구간을 모두 만들었어요. 본편 파일은 건드리지 않았고 새 그림·폰트·소리 파일은 없어요.</p>
+<div class="acts"><a class="go" href="./play.html">새 규칙으로 직접 달려 보기</a><a class="plain" href="./play.html?rules=0">옛 규칙으로 달려 보기(견주기용)</a></div>
+
+<h2>규칙</h2>
+<table>
+<thead><tr><th>어디서</th><th>할 일</th><th>잘하면</th><th>못하면</th><th>소재가 하는 일</th></tr></thead>
+<tr><th>굽은 길<br>(안쪽 라인)</th><td>굽는 쪽 차선으로 탄다</td><td>게이지가 차고 3% 빨라져요. 가장자리에 노란 점이 흘러요.</td><td>안쪽은 길 밖과 가까워서, 욕심내면 벗어나 느려져요.</td><td>—</td></tr>
+<tr><th>우박 구간</th><td>길 위 그림자를 피한다</td><td>손상 없음</td><td>맞으면 느려지고 손상이 쌓여요.</td><td>좋을수록 덜 느려지고 덜 찌그러져요. 최적이면 튕겨 내요.</td></tr>
+<tr><th>염수 눈길</th><td>짙은 <b>마른 줄</b>을 따라간다. 줄은 차선을 옮겨 다녀요.</td><td>줄 위에서는 핸들이 바로 들고 게이지가 조금씩 차요.</td><td>줄 밖은 미끄러워 핸들이 늦게 들고 바깥으로 밀려요.</td><td>좋을수록 줄 밖에서도 덜 미끄러워요. 최적이면 어디서든 잘 잡혀요.</td></tr>
+<tr><th>충돌 시험 벽</th><td><b>부스트를 켜고</b> 들어간다. 벽 앞에서 예고가 떠요.</td><td>뚫고 지나가요.</td><td>부스트 없이 받으면 크게 느려지고 손상이 쌓여요.</td><td>보통: 부스트로 뚫어도 조금 찌그러져요. 통함: 부스트면 깨끗이 뚫어요. 최적: 그냥 뚫고 가속해요.</td></tr>
+<tr><th>장거리 요철</th><td>길을 가로지른 <b>턱이 끊긴 곳</b>으로 지난다</td><td>그대로 지나고 게이지가 조금 차요.</td><td>턱을 밟으면 튀면서 느려져요.</td><td>좋을수록 턱을 밟아도 덜 느려져요.</td></tr>
+<tr><th>측면 충돌 구간</th><td>갓길의 대차가 튀어나오기 전에 <b>주황 깜빡이</b>가 켜져요. 그 차선을 비킨다</td><td>손상 없음</td><td>받히면 옆으로 밀리고 손상이 쌓여요.</td><td>좋을수록 덜 밀려요. 최적이면 튕겨 내요.</td></tr>
+<tr><th>비틀림 굽잇길</th><td>좌우로 이어지는 굽은 길에서 <b>매번 안쪽</b>으로 옮겨 탄다</td><td>덜 밀리고 제 속도가 나요.</td><td>바깥으로 밀리고 속도가 깎여요.</td><td>좋을수록 안쪽을 놓쳐도 덜 밀려요.</td></tr>
+<tr><th>급경사 언덕</th><td><b>오르막은 부스트로</b> 오른다. 내리막에서는 게이지가 차요.</td><td>오르막에서 힘이 안 빠져요.</td><td>오르막마다 속도가 떨어져요.</td><td>좋을수록 부스트 없이도 덜 처져요.</td></tr>
+<tr><th>고속 주회로</th><td><b>앞차 바로 뒤에 붙는다</b></td><td>떨림이 멎고 제 속도가 나요. 슬립스트림도 더 세져요.</td><td>혼자 달리면 속도가 덜 나요.</td><td>좋을수록 혼자서도 속도가 나요.</td></tr>
+<tr><th>손상</th><td>부딪히지 않는다</td><td>최고 속도를 그대로 지켜요.</td><td>손상 1점마다 최고 속도가 1% 깎여요(최대 10점). 화면 왼쪽 위에 보여요.</td><td>위 구간들에서 손상을 덜 받게 해 줘요.</td></tr>
+</table>
+<p class="lead">그래서 생기는 고민: 부스트 게이지를 직선에서 쓸지 <b>벽을 위해 아껴 둘지</b>, 안쪽 라인을 탈지 안전하게 가운데로 갈지, 마른 줄·끊긴 턱과 앞차 추월이 겹칠 때 무엇을 고를지.</p>
+
+<h2>조심히 달린 판과 막 달린 판</h2>
+<p class="lead">자동 조향 두 가지로 같은 코스를 달렸어요. 소재는 셋 다 표준 강판(보통)이에요. 자동 조향 값이고 사람 기록이 아니에요.</p>
+<table>
+<thead><tr><th>코스</th><th>조심히</th><th>막</th><th>차이</th><th>손상(조심히 / 막)</th></tr></thead>
+<tr><th>기본 시험로</th><td><b>1:07.4</b> · 1위</td><td><b>1:11.3</b> · 3위</td><td>3.9초</td><td>4 / 10</td></tr>
+<tr><th>충돌 안전 시험장</th><td><b>1:05.7</b> · 1위</td><td><b>1:12.4</b> · 4위</td><td>6.7초</td><td>2.8 / 10</td></tr>
+<tr><th>고속 주회로</th><td><b>1:13.2</b> · 5위</td><td><b>1:14.8</b> · 6위</td><td>1.6초</td><td>3 / 5</td></tr>
+<tr><th>겨울 고갯길</th><td><b>1:11.6</b> · 3위</td><td><b>1:12.4</b> · 4위</td><td>0.8초</td><td>6.5 / 8.5</td></tr>
+</table>
+<ul style="margin-top:8px">
+<li>'조심히'는 턱의 끊긴 곳과 마른 줄을 고르고, 안쪽 라인을 타고, 벽 앞에서 게이지를 남기고, 오르막에서 부스트를 써요. '막'은 그런 것을 보지 않고 게이지가 차면 바로 써요.</li>
+<li>옛 규칙의 기본 시험로 자동 조향 기록은 1:10.7이었어요.</li>
+<li><b>고속 주회로와 겨울 고갯길은 차이가 작아요.</b> 자동 조향이 앞차 뒤에 붙거나 굽잇길에서 매번 안쪽으로 옮기는 운전을 잘 못해서 그래요. 사람이 달리면 더 벌어질 수 있지만 확인하지 못했어요.</li>
+<li>고속 주회로는 표준 강판으로 조심히 달려도 5위예요. 경쟁 차 속도와 메달 기준은 본편에 넣을 때 다시 잡아야 해요.</li>
+</ul>
+
+<div class="pair">
+  <figure><iframe title="조심히 달리는 자동 조향" src="./play.html?bot=careful&auto=1" loading="lazy"></iframe><figcaption>조심히<small>자동 조향이 규칙을 지키며 달려요</small></figcaption></figure>
+  <figure><iframe title="막 달리는 자동 조향" src="./play.html?bot=reckless&auto=1" loading="lazy"></iframe><figcaption>막<small>규칙을 보지 않고 달려요</small></figcaption></figure>
+</div>
+
+<h2>정해 주실 것</h2>
+<ul>
+<li><b>넣을 규칙과 뺄 규칙</b>: 다섯 가지(안쪽 라인, 마른 줄, 끊긴 턱, 벽 부스트, 손상) 가운데 재미없거나 헷갈리는 것.</li>
+<li><b>세기</b>: 손상이 너무 아픈지, 벽이 너무 가혹한지, 마른 줄과 턱이 잘 보이는지.</li>
+<li><b>알아보기</b>: 설명을 읽지 않고도 달리면서 규칙을 알 수 있었는지.</li>
+</ul>
+
+<p class="note">조작은 1단계에서 정한 한 손 배치(C)예요. 컴퓨터는 ↑·W 가속, ↓·S 브레이크, ← → 조향, 스페이스 부스트. 마른 줄·턱·손상 표시·노란 점은 코드로 그린 새 도트예요. 본편에 넣으려면 이 시제품에서 승인해 주셔야 해요. 주황 깜빡이도 새 도트예요. 이 시제품에서 하지 않은 것: 경쟁 차의 움직임, 코스별 과제, 내 차 그림. 메달 기준은 옛 값 그대로라 새 규칙에는 맞지 않아요. 기록은 이 탭 안에서만 남아요.</p>
+</body>
+</html>

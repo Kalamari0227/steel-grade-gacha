@@ -1,7 +1,8 @@
 // 주행 시험장 기록(확장 A 관문 4). 본편 세이브(SAVE_KEY)와 다른 칸에 차·코스마다 가장 빠른 기록 하나와 그 주행(고스트)만 둔다.
 // 보상이 없으므로 본편 저장·재고·스크랩을 읽지도 쓰지도 않는다. 백업 코드에도 넣지 않는다(2026-11-23 사용자 결정).
-export const RACE_KEY = 'sgg_game_race_v1';
-export const GOLD = 70, SILVER = 76;             // 메달 기준(초). 임시: 자동 조향 값(67·73)에 사람 몫 여유 3초를 더했다. 사람 기록이 모이면 다시 맞춘다.
+// 2판(2026-11-29): 규칙이 바뀌어 옛 기록과 견줄 수 없으므로 새 칸(v2)에서 새로 시작한다. 옛 칸 sgg_game_race_v1은 읽지도 쓰지도 지우지도 않는다(사용자 결정).
+export const RACE_KEY = 'sgg_game_race_v2';
+export const GOLD = 70, SILVER = 76;             // 메달 기준(초). 임시: 2판 규칙에서 자동 조향(조심히, 표준 강판)이 코스에 따라 65.7~73.2초다. 옛 값을 그대로 두고 사람 기록이 모이면 다시 맞춘다.
 export const MEDAL_TEXT = {gold: '금', silver: '은', bronze: '동'};
 export const medalOf = t => t <= GOLD ? 'gold' : t <= SILVER ? 'silver' : 'bronze';
 const MAX_GHOST = 2400;                           // 0.25초 간격으로 10분
@@ -17,7 +18,7 @@ export function createRaceStore(storage, {cars, courses}) {
     if (!raw) return {};
     try {
       const value = JSON.parse(raw), out = {};
-      if (!value || value.v !== 1 || typeof value.best !== 'object' || value.best === null || Array.isArray(value.best)) return {};
+      if (!value || value.v !== 2 || typeof value.best !== 'object' || value.best === null || Array.isArray(value.best)) return {};
       for (const [id, row] of Object.entries(value.best)) {
         const [car, course] = id.split(':');
         if (id.split(':').length === 2 && known(car, course) && row && timeOk(row.t) && ghostOk(row.ghost)) out[id] = {t: row.t, ghost: row.ghost};
@@ -39,7 +40,7 @@ export function createRaceStore(storage, {cars, courses}) {
       const all = read(), id = car + ':' + course, previous = all[id]?.t ?? null, time = Math.round(t * 100) / 100;
       if (previous !== null && time >= previous) return {ok: true, improved: false, previous, medal: medalOf(time)};
       all[id] = {t: time, ghost};
-      try { storage.setItem(RACE_KEY, JSON.stringify({v: 1, best: all})); }
+      try { storage.setItem(RACE_KEY, JSON.stringify({v: 2, best: all})); }
       catch { return {ok: false, improved: false, previous, medal: medalOf(time)}; }
       return {ok: true, improved: true, previous, medal: medalOf(time)};
     }
