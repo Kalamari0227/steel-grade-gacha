@@ -1580,6 +1580,28 @@ a[data-nav="research"][data-new="true"]::after {content:"";position:absolute;top
 .race-pads button {min-height:64px;font-size:22px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .race-pads button.down {background:var(--ink);color:var(--panel)}
 .race-pads .primary {font-size:15px}
+/* 주행 화면 2판(2026-11-29): 화면 폭에 맞춘 도로(--race-w는 race.mjs가 잡는다), 알림은 왼쪽 아래, 손상 표시, 화면 아래 한 손 조작 영역 */
+#race-dialog .race-run {--w:var(--race-w,100%);display:flex;flex-direction:column;align-items:center;gap:4px;padding:calc(6px + env(safe-area-inset-top)) 0 env(safe-area-inset-bottom);position:relative}
+#race-dialog .race-hud, #race-dialog .race-bar {width:min(100% - 20px,var(--w))}
+#race-dialog .race-stage {flex:none;box-shadow:0 2px 0 var(--ink),0 -2px 0 var(--ink)}
+#race-dialog .race-stage canvas {aspect-ratio:auto}
+#race-dialog .race-pop {left:2%;top:auto;bottom:9%;translate:none;padding:2px 8px;background:var(--ink);color:#f8f8f5;text-shadow:none;box-shadow:inset 3px 0 0 var(--signal);font-size:clamp(12px,3.2vw,16px);line-height:1.4}
+#race-dialog .race-paused {z-index:3}
+.race-dmg {position:absolute;left:2%;top:6px;margin:0;padding:2px 8px;background:rgba(20,24,29,.82);color:#f8f8f5;font:800 clamp(10px,2.8vw,13px)/1.4 var(--display);pointer-events:none}
+.race-dmg.bad {background:var(--stamp)}
+#race-dialog .race-pads {flex:1;min-height:132px;max-height:300px;margin-top:auto;width:min(100%,var(--w));padding:8px 10px calc(8px + env(safe-area-inset-bottom));gap:8px;box-sizing:border-box;grid-template-columns:1fr;grid-template-rows:52px 1fr}
+#race-dialog .race-pads button {min-height:44px;height:100%;padding:0;font-size:15px;font-weight:900;white-space:nowrap}
+.race-zone {position:relative;overflow:hidden;display:grid;place-items:center;padding:0 16px;background:var(--panel);box-shadow:inset 0 0 0 1.5px var(--ink);color:var(--muted);font:700 13px/1.4 var(--display);text-align:center;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:grab}
+.race-zone::before {content:"◀";position:absolute;left:14px;top:50%;translate:0 -50%;font-size:20px;opacity:.35}
+.race-zone::after {content:"▶";position:absolute;right:14px;top:50%;translate:0 -50%;font-size:20px;opacity:.35}
+.race-zone i {position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;background:var(--ink);opacity:0;pointer-events:none}
+.race-zone.on i {opacity:.85}
+.race-zone.on span {opacity:.25}
+/* 가로로 넓은 화면: 조작 영역을 도로 오른쪽 아래에 투명하게 겹친다(키보드로 달리는 화면을 가리지 않는다) */
+#race-dialog.wide .race-pads {position:absolute;right:0;bottom:calc(6px + env(safe-area-inset-bottom));z-index:1;width:38%;height:40%;max-height:none;min-height:0;margin:0;padding:0 10px;grid-template-rows:44px 1fr;pointer-events:none}
+#race-dialog.wide .race-pads button {pointer-events:auto;opacity:.85}
+#race-dialog.wide .race-zone {pointer-events:auto;background:transparent;box-shadow:inset 0 0 0 1.5px rgba(248,248,245,.55);color:transparent}
+#race-dialog.wide .race-zone::before, #race-dialog.wide .race-zone::after {color:#f8f8f5;opacity:.7}
 /* 성적서 */
 .race-sheet {position:relative;padding-bottom:12px;background:var(--panel);box-shadow:0 0 0 1px var(--ink),0 12px 30px rgba(0,0,0,.12)}
 .race-sheet header {display:grid;padding:10px 14px 8px;border-bottom:2px solid var(--ink)}

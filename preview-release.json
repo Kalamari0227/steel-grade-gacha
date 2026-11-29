@@ -1,11 +1,11 @@
 {
   "kind": "steel-companion-prototype",
-  "sourceCommit": "1a613238cd695f4eff42ba75a5453aded405db06",
-  "buildSHA": "faa78adf54e34885e8f743aca9790ab09b37d7ef7d00aeae4e52d69f25f8eee9",
+  "sourceCommit": "c9317121c224d7200c47f434a66fb6874086647c",
+  "buildSHA": "b1d5ab09e4c776cf61b23afc1bca1a3d08ecc61e1120c6cd0b4d75fdcbd6d9ce",
   "artSHA": "df6a3d818f0a8617db7dda8a58f4365821aa2419b11c3b6c0604957bb445300c",
   "dialogueSHA": "464d0d12e2280f2c54555b4387a3d215683d5c415db362d973ce574c450158ee",
   "experienceApproved": true,
-  "bytes": 474150289,
+  "bytes": 474174360,
   "files": [
     {
       "path": "app.mjs",
@@ -4214,8 +4214,8 @@
     },
     {
       "path": "prototype.css",
-      "bytes": 146379,
-      "sha256": "051475c923d00bb08c6510295a9cd8eaaed611a1938debeae3477864d81d224f"
+      "bytes": 149326,
+      "sha256": "9c43751c43897164ce91c6eacd30aad80bc61493b21a0a37f86eb708f6fa553e"
     },
     {
       "path": "pwa.mjs",
@@ -4239,13 +4239,13 @@
     },
     {
       "path": "race-store.mjs",
-      "bytes": 3294,
-      "sha256": "3352137ebbe142ae3cec93633172f3440b773d4dfa8cf0b5eabcbc97d3dc4c67"
+      "bytes": 3559,
+      "sha256": "07d8289d9df0db90133ddf97988f0febfe91bfa66c6b4c6f749f30d833214594"
     },
     {
       "path": "race.mjs",
-      "bytes": 85745,
-      "sha256": "c14c93501a2c755bb1f5195e7250612f8408ade564452416b19773633d576e6b"
+      "bytes": 106603,
+      "sha256": "ce4008516f93332faf849ca0a1c4009967848f329af0664a9b1437d315dbf967"
     },
     {
       "path": "reveal.mjs",
@@ -4259,8 +4259,8 @@
     },
     {
       "path": "sw.mjs",
-      "bytes": 19637,
-      "sha256": "bc31380a84596770d0d68d8a0effdce4e129b1cbf58b772f290f93ce461033f0"
+      "bytes": 19638,
+      "sha256": "9c7ddcf283b2b5a512342f2b3e097f02e9986f77be68faed8e7e374e4f8b1de6"
     },
     {
       "path": "toonview.mjs",
