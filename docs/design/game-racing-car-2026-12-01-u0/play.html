@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>내 차 그림 시안 · 달려 보기</title>
+<!-- 4단계 시안(2026-12-01). 본편의 스타일·자료·그림을 그대로 읽고, 주행 코드는 이 폴더의 사본(race-car.mjs)을 쓴다.
+     주소: ?car=old(지금 그림) | 기본은 2판 | &key=차 키. 기록은 이 탭 안에서만 남는다. 새 그림·폰트·소리 파일은 없다. -->
+<link rel="stylesheet" href="../../../game/public/prototype.css">
+<style>html,body{margin:0;height:100%;background:#e8eaeb}#note{position:fixed;left:0;right:0;bottom:0;margin:0;padding:12px;font:13px/1.5 system-ui,sans-serif;color:#57606a;text-align:center}</style>
+</head>
+<body>
+<p id="note">불러오는 중…</p>
+<dialog id="race-dialog" aria-labelledby="race-title"></dialog>
+<script type="module">
+const q = new URLSearchParams(location.search), note = document.querySelector('#note');
+globalThis.RACE_CAR_V2 = q.get('car') !== 'old';
+try {
+  const base = '../../../game/public/';
+  const data = await (await fetch(base + 'data.json')).json();
+  for (const a of Object.values(data.assets)) if (a.image) a.image = base + a.image;
+  const {createRace} = await import('./race-car.mjs');
+  const best = new Map();
+  const store = {
+    best: (car, course) => best.get(car + ':' + course) || null,
+    record(car, course, t, ghost) { const id = car + ':' + course, prev = best.get(id) || null, improved = !prev || t < prev.t; if (improved) best.set(id, {t, medal: '', ghost}); return {ok: true, improved, previous: prev?.t ?? null, medal: ''}; }
+  };
+  const owned = Object.fromEntries(data.cards.map(c => [c.id, true]));
+  const race = createRace(data, {owned: () => owned, store, sfx() {}, onDismiss() { location.href = './index.html'; }});
+  race.open((data.cars.find(c => c.key === q.get('key')) || data.cars[0]).key);
+  note.textContent = '';
+} catch (e) { note.textContent = '불러오지 못했어요: ' + e.message; }
+</script>
+</body>
+</html>

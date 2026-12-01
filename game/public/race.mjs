@@ -1,6 +1,7 @@
 // 주행 시험장(확장 A 관문 4). 차 상세의 [시험 주행]에서 여는 전체 화면 위층: 준비(코스·보강 소재) → 주행 → 성적서.
 // 주행 부분(코스·한 걸음·그리기·도트 그림)은 시제품 v4(docs/design/game-racing-2026-11-22-u0/template.html)에서 옮겼다.
 // 2판(2026-11-29, docs/plans/racing-depth-plan-2026-11-28.md 3단계): 시안 game-racing-feel-2026-11-28-u0(화면·조작)과 game-racing-rules-2026-11-29-u0(규칙)에서 옮겼다.
+// 내 차 그림 2판(2026-12-01, 4단계): 시안 game-racing-car-2026-12-01-u0에서 옮겼다. 차급별 모양·색(관문 3 A안)은 그대로다.
 // 처음 열 때만 받는다(app.mjs의 동적 import). 본편 저장·재고·스크랩을 읽거나 쓰지 않는다: 가진 카드 목록만 받아 쓰고,
 // 기록은 race-store.mjs의 별도 칸에 남긴다. 화면 글자는 textContent로만 쓴다. 그림은 전부 코드 도트이고 새 그림 파일은 없다.
 import {SLOTS, SECTION, COURSES, TIER, materialRoles, judge, carTrait} from './race-rules.mjs';
@@ -20,6 +21,7 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
   // 2판 규칙: 안쪽 라인(게이지), 눈길 마른 줄, 요철 턱의 끊긴 곳, 시험 벽은 부스트로, 손상 누적(최고 속도 −1%/점, 최대 10점),
   // 측면 충돌 깜빡이, 굽잇길 안쪽, 오르막 부스트, 고속 주회로 슬립스트림. 모두 조향과 부스트만으로 풀 수 있다(터치는 브레이크가 없다).
   const RU = FEEL.rules;
+  const V2 = true;      // 내 차 그림 2판: 차체 기울임, 구르는 바퀴, 브레이크등, 바닥 그림자, 손상 단계
   const roles = materialRoles(data);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const cache = new Map();
@@ -186,27 +188,37 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
     '경형 로드스터': {h: 0.56, roof: 0, cab: 0.80, belt: 0.40, lamp: 'round', open: 1, trunk: 1, ride: 0.07, pipes: 2}
   };
   function paintRear(x, w, col, spec, o = {}) {
-    const R = Math.round, h = R(w * spec.h), cx = w / 2, lean = o.lean || 0;
+    const R = Math.round, h = R(w * spec.h), cx = w / 2, lean = o.lean || 0, v2 = !!o.v2, dmg = o.damage || 0;
     const body = o.flash ? (FEEL.hit === 'b' ? lighten(col, 0.45) : '#f8f8f5') : col, hi = shade(body, 0.28), lo = shade(body, -0.28), deep = shade(body, -0.5);
     const tyre = R(w * 0.13), ride = Math.max(2, R(h * spec.ride)), sill = h - ride - 1, belt = R(h * spec.belt), bump = sill - Math.max(3, R(h * 0.14));
     const span = (y, half, c, dx = 0) => { x.fillStyle = c; x.fillRect(R(cx - half + dx), y, R(half * 2), 1); };
+    const roll = y => v2 ? R(lean * (1 - y / sill)) : 0;      // 2판: 조향하면 차체 전체가 위로 갈수록 옆으로 쏠린다(지붕만이 아니라)
+    if (v2) {      // 2판 바퀴: 더 크게 보이고, 달리면 홈이 아래로 흐른다. 그림자는 길 위에 따로 그린다(draw).
+      const th = h - sill + 5, ty = h - th, tw = tyre + 1, ph = (o.spin || 0) % 3;
+      for (const tx of [0, w - tw]) { x.fillStyle = INK; x.fillRect(tx, ty, tw, th); x.fillStyle = '#2a2f35'; x.fillRect(tx + 1, ty + 1, tw - 2, th - 1); x.fillStyle = '#4a5157'; for (let yy = ty + 1 + ph; yy < h; yy += 3) x.fillRect(tx + 1, yy, tw - 2, 1); }
+    } else {
     // 그림자와 바퀴
     x.fillStyle = 'rgba(0,0,0,.32)'; x.fillRect(2, h - 2, w - 4, 2);
     x.fillStyle = INK; x.fillRect(1, sill - 3, tyre, h - sill + 2); x.fillRect(w - 1 - tyre, sill - 3, tyre, h - sill + 2);
     x.fillStyle = '#3a4149'; x.fillRect(2, h - 2, tyre - 2, 1); x.fillRect(w - tyre, h - 2, tyre - 2, 1);
+    }
     // 차체: 어깨는 둥글게, 위는 밝고 아래는 어둡다
     for (let y = belt; y <= sill; y++) {
       const t = (y - belt) / (sill - belt), round = y - belt < 2 ? 2 - (y - belt) : sill - y < 1 ? 1 : 0;
-      span(y, cx - round, y >= bump ? (y === bump ? deep : '#2a2f35') : t < 0.16 ? hi : t > 0.62 ? lo : body);
+      span(y, cx - round - (v2 ? 1 : 0), y >= bump ? (y === bump ? deep : '#2a2f35') : t < 0.16 ? hi : t > 0.62 ? lo : body, roll(y));
     }
     x.fillStyle = INK; x.fillRect(0, belt + 2, 1, bump - belt - 2); x.fillRect(w - 1, belt + 2, 1, bump - belt - 2);
     // 지붕과 뒷유리(조향하면 지붕이 옆으로 쏠린다)
     if (!spec.open) {
       const top = 1, rw = spec.roof * cx, cw = spec.cab * cx;
-      for (let y = top; y < belt; y++) { const t = (y - top) / (belt - top), half = rw + (cw - rw) * Math.pow(t, 0.8) - (y - top < 2 ? 2 - (y - top) : 0); span(y, half, y - top < 2 ? hi : t > 0.85 ? lo : shade(body, 0.1), lean * (1 - t)); }
+      for (let y = top; y < belt; y++) { const t = (y - top) / (belt - top), half = rw + (cw - rw) * Math.pow(t, 0.8) - (y - top < 2 ? 2 - (y - top) : 0); span(y, half, y - top < 2 ? hi : t > 0.85 ? lo : shade(body, 0.1), v2 ? roll(y) : lean * (1 - t)); }
       const gt = top + 3, gb = belt - 2;
-      for (let y = gt; y <= gb; y++) { const t = (y - top) / (belt - top), half = (rw + (cw - rw) * Math.pow(t, 0.8)) * spec.glass - (y === gt || y === gb ? 1 : 0); span(y, half, y - gt < 2 ? '#3d586c' : '#22313d', lean * (1 - t)); }
+      for (let y = gt; y <= gb; y++) { const t = (y - top) / (belt - top), half = (rw + (cw - rw) * Math.pow(t, 0.8)) * spec.glass - (y === gt || y === gb ? 1 : 0); span(y, half, y - gt < 2 ? '#3d586c' : '#22313d', v2 ? roll(y) : lean * (1 - t)); }
       x.fillStyle = '#7fa0b6'; for (let i = 0; i < R((gb - gt) * 0.7); i++) x.fillRect(R(cx - rw * 0.5 + lean) - i, gt + 1 + i, 2, 1);
+      if (v2 && gb - gt > 8) {      // 2판: 뒷유리 너머 머리 받침 둘, 유리 위 보조 제동등
+        x.fillStyle = '#16212a'; for (const sd of [-1, 1]) { const hx = R(cx + sd * rw * 0.42 - 3 + roll(gb - 3)); x.fillRect(hx, gb - 4, 6, 4); x.fillRect(hx + 1, gb - 5, 4, 1); }
+        x.fillStyle = o.brake ? '#ff5a4a' : '#5a1a16'; x.fillRect(R(cx) - 4 + roll(gt), gt, 8, 1);
+      }
       if (spec.wiper) { x.fillStyle = INK; x.fillRect(R(cx) - 4, gb - 1, 9, 1); }
       if (spec.spoiler) { span(top, rw + 1, deep, lean); span(top + 1, rw, INK, lean); }
       if (spec.rails) { x.fillStyle = '#c9ced2'; x.fillRect(R(cx - rw + 2 + lean), 0, 2, 2); x.fillRect(R(cx + rw - 4 + lean), 0, 2, 2); }
@@ -219,18 +231,29 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
     }
     if (spec.trunk) span(belt + 1, cx * 0.7, shade(body, 0.4));                   // 트렁크 끝 밝은 선
     // 후미등
-    const red = o.brake ? '#ff5a4a' : '#d7261e', glow = '#ff9a8a', ly = belt + 3;
+    const red = o.brake ? (v2 ? '#ff3b2f' : '#ff5a4a') : (v2 ? '#b8201a' : '#d7261e'), glow = o.brake && v2 ? '#ffd9d2' : '#ff9a8a', ly = belt + 3;
     if (spec.lamp === 'bar') { x.fillStyle = red; x.fillRect(2, ly, w - 4, 2); x.fillStyle = glow; x.fillRect(3, ly, R(w * 0.18), 1); x.fillRect(w - 3 - R(w * 0.18), ly, R(w * 0.18), 1); }
     else if (spec.lamp === 'tall') { for (const s of [0, 1]) { const lx = s ? w - 5 : 2; x.fillStyle = red; x.fillRect(lx, belt - 5, 3, 11); x.fillStyle = glow; x.fillRect(lx + (s ? 0 : 1), belt - 4, 1, 5); } }
     else if (spec.lamp === 'round') { for (const s of [0, 1]) { const lx = s ? w - 8 : 3; x.fillStyle = red; x.fillRect(lx, ly, 5, 3); x.fillRect(lx + 1, ly - 1, 3, 5); x.fillStyle = glow; x.fillRect(lx + 1, ly, 2, 1); } }
     else { const lw = R(w * 0.24); for (const s of [0, 1]) { const lx = s ? w - 2 - lw : 2; x.fillStyle = red; x.fillRect(lx, ly, lw, 3); x.fillStyle = glow; x.fillRect(lx + (s ? lw - 4 : 1), ly, 3, 1); x.fillStyle = '#f8f8f5'; x.fillRect(s ? lx : lx + lw - 2, ly + 1, 2, 1); } }
+    if (v2) {      // 2판: 브레이크를 밟으면 등 둘레가 붉게 번지고, 손상이 크면 왼쪽 등이 깨진다
+      const lw2 = R(w * 0.24), boxes = spec.lamp === 'bar' ? [[2, ly, w - 4, 2]] : spec.lamp === 'tall' ? [[2, belt - 5, 3, 11], [w - 5, belt - 5, 3, 11]] : spec.lamp === 'round' ? [[3, ly - 1, 5, 5], [w - 8, ly - 1, 5, 5]] : [[2, ly, lw2, 3], [w - 2 - lw2, ly, lw2, 3]];
+      if (o.brake) { x.fillStyle = 'rgba(255,70,50,.38)'; for (const [bx, by, bw, bh] of boxes) { x.fillRect(bx - 1, by - 1, bw + 2, 1); x.fillRect(bx - 1, by + bh, bw + 2, 1); x.fillRect(bx - 1, by, 1, bh); x.fillRect(bx + bw, by, 1, bh); } }
+      if (dmg >= 6) { const [bx, by, bw, bh] = boxes[0], cw2 = spec.lamp === 'bar' ? R(bw * 0.3) : bw; x.fillStyle = '#3a1512'; x.fillRect(bx, by, cw2, bh); x.fillStyle = '#f8f8f5'; x.fillRect(bx + 1, by + (bh >> 1), 1, 1); }
+    }
     // 번호판(글자 없음), 범퍼 아래, 배기구
-    x.fillStyle = '#f8f8f5'; x.fillRect(R(cx) - 5, bump - 5, 10, 4); x.fillStyle = '#9aa2a8'; x.fillRect(R(cx) - 5, bump - 2, 10, 1);
+    if (v2 && dmg >= 4) { x.fillStyle = '#f8f8f5'; x.fillRect(R(cx) - 5, bump - 5, 5, 4); x.fillRect(R(cx), bump - 4, 5, 4); x.fillStyle = '#9aa2a8'; x.fillRect(R(cx) - 5, bump - 2, 5, 1); x.fillRect(R(cx), bump - 1, 5, 1); }      // 번호판이 한쪽으로 처진다
+    else { x.fillStyle = '#f8f8f5'; x.fillRect(R(cx) - 5, bump - 5, 10, 4); x.fillStyle = '#9aa2a8'; x.fillRect(R(cx) - 5, bump - 2, 10, 1); }
     if (spec.skid) { x.fillStyle = '#9aa2a8'; x.fillRect(R(cx - w * 0.2), sill - 1, R(w * 0.4), 1); }
     x.fillStyle = '#c9ced2'; if (spec.pipes === 2) { x.fillRect(R(w * 0.2), sill - 1, 3, 2); x.fillRect(R(w * 0.8) - 3, sill - 1, 3, 2); } else x.fillRect(R(w * 0.24), sill - 1, 3, 2);
     // 우박 자국, 부스트 불꽃
+    if (v2) {      // 2판 손상 단계: 1~ 긁힘, 4~ 범퍼가 꺼지고 번호판이 처짐, 6~ 왼쪽 등 깨짐, 8~ 뒷면에 접힌 금
+      if (dmg >= 4) { const bx = R(w * 0.56), bw = R(w * 0.3); x.fillStyle = '#14181d'; x.fillRect(bx, bump, bw, 1); x.fillStyle = deep; x.fillRect(bx, bump + 1, bw, 1); x.fillStyle = hi; x.fillRect(bx + 1, bump - 1, bw - 2, 1); }
+      if (dmg >= 8) { x.fillStyle = 'rgba(20,24,29,.7)'; const n = Math.max(6, bump - belt - 8); for (let i = 0; i < n; i++) { x.fillRect(R(w * 0.3) + i, belt + 5 + i, 2, 1); } x.fillStyle = hi; for (let i = 0; i < n; i += 2) x.fillRect(R(w * 0.3) + i + 2, belt + 5 + i, 1, 1); }
+    }
     x.fillStyle = 'rgba(20,24,29,.5)'; for (let i = 0; i < (o.dents || 0); i++) { const dx = R(w * (0.14 + (i * 0.37) % 0.72)), dy = R(belt + 6 + (i * 5) % Math.max(1, bump - belt - 12)); x.fillRect(dx, dy, 3, 1); x.fillRect(dx + 1, dy + 1, 1, 1); }
-    if (o.boost) for (const px of spec.pipes === 2 ? [R(w * 0.2), R(w * 0.8) - 3] : [R(w * 0.24)]) { x.fillStyle = YEL; x.fillRect(px, sill + 1, 3, 2); x.fillStyle = '#ff7a1a'; x.fillRect(px, sill + 3, 3, 1); x.fillStyle = '#fff4c2'; x.fillRect(px + 1, sill + 1, 1, 1); }
+    if (o.boost && v2) for (const px of spec.pipes === 2 ? [R(w * 0.2), R(w * 0.8) - 3] : [R(w * 0.24)]) { const fl = 3 + (o.tick || 0) % 3; x.fillStyle = '#ff7a1a'; x.fillRect(px - 1, sill + 1, 5, fl); x.fillStyle = YEL; x.fillRect(px, sill + 1, 3, fl - 1); x.fillStyle = '#fff4c2'; x.fillRect(px + 1, sill + 1, 1, Math.max(1, fl - 2)); }      // 2판: 불꽃이 길어졌다 짧아졌다 한다
+    else if (o.boost) for (const px of spec.pipes === 2 ? [R(w * 0.2), R(w * 0.8) - 3] : [R(w * 0.24)]) { x.fillStyle = YEL; x.fillRect(px, sill + 1, 3, 2); x.fillStyle = '#ff7a1a'; x.fillRect(px, sill + 3, 3, 1); x.fillStyle = '#fff4c2'; x.fillRect(px + 1, sill + 1, 1, 1); }
     return h;
   }
   const specOf = body => SPEC[body] || SPEC['중형 세단'];
@@ -559,6 +582,7 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
       if ((s.boostT > 0 || s.surge > 0 ? Math.random() < dt * 50 : s.draftT > 0.2 ? Math.random() < dt * 24 : FEEL.lines ? pct > 0.8 && Math.random() < dt * (pct - 0.72) * 70 : pct > 1.03 && Math.random() < dt * 10)) { const a = Math.random() * Math.PI * 2, amb = FEEL.lines && !(s.boostT > 0 || s.surge > 0 || s.draftT > 0.2); s.parts.push({kind: 'line', a, r: amb ? 90 : 20, v: 400, al: amb ? 0.4 : 0.7}); }
     }
     s.parts = s.parts.filter(p => { if (p.kind === 'line') { p.r += p.v * dt; return p.r < Math.max(220, W * 0.7); } p.y += p.v * dt; if (p.kind === 'snow') p.x += Math.sin(s.time * 2 + p.ph) * 12 * dt - s.vx * 20 * dt; return p.y < H; });
+    if (V2 && !reduced && s.damage >= 8 && s.phase === 'go' && Math.random() < dt * 14) s.fx.push({x: W / 2 + (Math.random() - 0.5) * s.carW, y: H - s.fh * 0.5, vx: (Math.random() - 0.5) * 24 - s.vx * 30, vy: -150 - Math.random() * 40, life: 0.5 + Math.random() * 0.3, col: 'rgba(70,74,80,.55)', sz: 2 + Math.random() * 2});      // 손상이 크면 연기
     s.fx = s.fx.filter(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; return (p.life -= dt) > 0; });
     for (const sg of SEGS.slice(nIdx - 2, nIdx + DRAW)) for (const o of sg.obs) { if (o.kind === 'cart' && !o.hit && sg.i - nIdx < 95) o.off += clamp(o.to - o.off, -1.5 * dt, 1.5 * dt); if (o.fly) o.fly += dt; if (o.splash) o.splash = Math.max(0, o.splash - dt); }
     // 머리줄
@@ -690,7 +714,11 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
     // 내 차
     const lean = s.steer > 0.2 ? 1 : s.steer < -0.2 ? -1 : 0, jolting = FEEL.hit === 'a' && !reduced, flash = !jolting && s.hitT > 0 && Math.floor(s.time * 16) % 2 === 0;
     const jolt = jolting && s.hitT > 0 ? Math.round(Math.sin(s.time * 70) * 3 * Math.min(1, s.hitT / 0.3)) : 0;      // 시안 '가': 색은 그대로 두고 차가 좌우로 덜컹한다
-    carG.clearRect(0, 0, carCv.width, carCv.height); paintRear(carG, s.fw, s.color, s.spec, {lean: lean * 2, dents: Math.min(8, RU ? Math.round(s.damage) : s.dents), flash, brake: s.braking || jolting && s.hitT > 0, boost: s.boostT > 0 || s.surge > 0});
+    carG.clearRect(0, 0, carCv.width, carCv.height); paintRear(carG, s.fw, s.color, s.spec, {lean: lean * (V2 ? 3 : 2), dents: V2 ? Math.min(4, Math.round(s.damage)) : Math.min(8, RU ? Math.round(s.damage) : s.dents), flash, brake: s.braking || jolting && s.hitT > 0, boost: s.boostT > 0 || s.surge > 0, v2: V2, damage: s.damage, spin: Math.floor(s.pos / 50), tick: Math.floor(s.time * 14)});
+    if (V2) {      // 2판: 길 위의 그림자(차보다 조금 넓고, 조향하면 반대쪽으로 밀린다)
+      const sy = H - 7, sx = W / 2 - lean * 2; g.fillStyle = 'rgba(0,0,0,.3)';
+      for (let k = 0; k < 5; k++) { const half = Math.round(s.carW * (1.08 - Math.abs(k - 2) * 0.07)); g.fillRect(Math.round(sx - half), sy + k, half * 2, 1); }
+    }
     const bounce = !reduced && pSeg.sec === 'bumps' ? Math.round(Math.abs(Math.sin(s.time * 19)) * [2, 1.2, 0.6][s.verdict.bumps.tier] * s.trait.shake) : 0;
     g.drawImage(carCv, Math.round(W / 2 - s.carW) + jolt, H - s.fh - 6 - bounce - Math.round(reduced ? 0 : s.lift));
     for (const [sg, m] of late) if (m.cz > PZ * 0.45 && m.alpha === 1) drawMover(sg, m);       // 방금 추월한 차는 내 차보다 앞(화면 쪽)에 그린다
