@@ -109,6 +109,31 @@ test('the first edition records (v1 slot) are never read, written or removed', (
   assert.deepEqual(JSON.parse(storage.getItem(RACE_KEY)).v, 2);
 });
 
+test('course missions (5단계): achievements pile up per car and course even when the time does not improve', () => {
+  const storage = memory(), s = store(storage);
+  assert.equal(s.best('t', 'base'), null);
+  assert.equal(s.record('t', 'base', 80, ghost(40), 0b001).improved, true);
+  assert.equal(s.best('t', 'base').m, 0b001);
+  const writes = storage.writes.length;
+  assert.deepEqual(s.record('t', 'base', 90, ghost(30), 0b001), {ok: true, improved: false, previous: 80, medal: 'bronze'});   // 느리고 새 달성도 없으면 쓰지 않는다
+  assert.equal(storage.writes.length, writes);
+  assert.equal(s.record('t', 'base', 90, ghost(30), 0b100).improved, false);                                                  // 느려도 새 달성은 쌓는다
+  assert.equal(storage.writes.length, writes + 1);
+  assert.deepEqual([s.best('t', 'base').t, s.best('t', 'base').m, s.best('t', 'base').ghost.length], [80, 0b101, 40]);         // 기록과 고스트는 그대로
+  assert.equal(s.record('t', 'base', 70, ghost(50), 0b010).improved, true);                                                   // 더 빠르면 기록을 바꾸고 달성은 합친다
+  assert.deepEqual([s.best('t', 'base').t, s.best('t', 'base').m, s.best('t', 'base').ghost.length], [70, 0b111, 50]);
+  assert.equal(s.best('t', 'oval'), null);                                                                                    // 다른 코스·차에는 번지지 않는다
+  assert.equal(s.record('h', 'base', 75, ghost(10)).ok, true);
+  assert.equal(s.best('h', 'base').m, 0);
+  assert.equal('m' in JSON.parse(storage.getItem(RACE_KEY)).best['h:base'], false);                                           // 달성이 없으면 줄에 칸을 만들지 않는다
+  for (const bad of [8, -1, 1.5, '1', null, NaN]) assert.equal(s.record('t', 'base', 60, ghost(10), bad).ok, false, String(bad));
+  assert.equal(s.best('t', 'base').t, 70);
+  // 저장된 줄의 달성 칸이 깨져 있으면 달성만 버리고 기록은 읽는다
+  const s2 = store(memory({[RACE_KEY]: JSON.stringify({v: 2, best: {'t:base': {t: 66, ghost: [[0, 0]], m: 99}, 't:oval': {t: 67, ghost: [[0, 0]], m: 3}}})}));
+  assert.deepEqual([s2.best('t', 'base').t, s2.best('t', 'base').m, s2.best('t', 'oval').m], [66, 0, 3]);
+  assert.deepEqual(s2.summary('t'), {medals: ['gold', '', '', 'gold'], fastest: 66, runs: 2});
+});
+
 test('the module imports nothing and never names the main save, stock or scrap', () => {
   const source = fs.readFileSync(new URL('../src/race-store.mjs', import.meta.url), 'utf8');
   assert.equal(/^\s*import\b/m.test(source), false);

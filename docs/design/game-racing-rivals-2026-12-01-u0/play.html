@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>경쟁 차와 과제 시안 · 달려 보기</title>
+<!-- 4단계 시안(2026-12-01). 본편의 스타일·자료·그림을 그대로 읽고, 주행 코드는 이 폴더의 사본(race-car.mjs)을 쓴다.
+     주소: ?rivals=old(지금 경쟁 차) | ?missions=0(과제 끔) | &key=차 키. 아래 주석은 4단계 시안에서 가져온 그대로. 기록은 이 탭 안에서만 남는다. 새 그림·폰트·소리 파일은 없다. -->
+<link rel="stylesheet" href="../../../game/public/prototype.css">
+<style>
+.race-stars{display:inline-flex;gap:3px;margin-top:2px}
+.race-stars i{width:9px;height:9px;box-shadow:inset 0 0 0 1.5px currentColor;rotate:45deg}
+.race-stars i.on{background:var(--signal);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.race-missions{display:grid;margin:0;padding:0;list-style:none}
+.race-missions li{display:grid;grid-template-columns:20px 1fr auto;gap:8px;align-items:center;min-height:36px;padding:4px 0;border-top:1px solid var(--hair);font-size:13.5px}
+.race-missions i{font-style:normal;font-weight:900;text-align:center;color:var(--muted)}
+.race-missions li.on i,.race-missions li.had i{color:var(--ok)}
+.race-missions b{font:800 12px var(--display);color:var(--ok)}
+.race-missions li.had b{color:var(--muted)}
+.race-sheet .race-missions{margin:0 14px}
+.race-sub{margin:8px 14px 0;padding-top:8px;border-top:2px solid var(--ink);font:900 14px var(--display)}
+.race-rivals{display:grid;margin:0;padding:0;list-style:none}
+.race-rivals li{display:grid;grid-template-columns:14px auto 1fr;gap:8px;align-items:center;min-height:32px;padding:3px 0;border-top:1px solid var(--hair);font-size:13px}
+.race-rivals i{width:14px;height:14px;box-shadow:0 0 0 1.5px var(--ink)}
+.race-rivals span{color:var(--muted)}
+</style>
+<style>html,body{margin:0;height:100%;background:#e8eaeb}#note{position:fixed;left:0;right:0;bottom:0;margin:0;padding:12px;font:13px/1.5 system-ui,sans-serif;color:#57606a;text-align:center}</style>
+</head>
+<body>
+<p id="note">불러오는 중…</p>
+<dialog id="race-dialog" aria-labelledby="race-title"></dialog>
+<script type="module">
+const q = new URLSearchParams(location.search), note = document.querySelector('#note');
+globalThis.RACE_RIVALS = q.get('rivals') !== 'old'; globalThis.RACE_MISSIONS = q.get('missions') !== '0';
+try {
+  const base = '../../../game/public/';
+  const data = await (await fetch(base + 'data.json')).json();
+  for (const a of Object.values(data.assets)) if (a.image) a.image = base + a.image;
+  const {createRace} = await import('./race-rivals.mjs');
+  const best = new Map();
+  const store = {
+    best: (car, course) => best.get(car + ':' + course) || null,
+    record(car, course, t, ghost, m = 0) { const id = car + ':' + course, prev = best.get(id) || null, improved = !prev || t < prev.t, mm = (prev?.m || 0) | m; best.set(id, improved ? {t, medal: '', ghost, m: mm} : {...prev, m: mm}); return {ok: true, improved, previous: prev?.t ?? null, medal: ''}; }
+  };
+  const owned = Object.fromEntries(data.cards.map(c => [c.id, true]));
+  const race = createRace(data, {owned: () => owned, store, sfx() {}, onDismiss() { location.href = './index.html'; }});
+  race.open((data.cars.find(c => c.key === q.get('key')) || data.cars[0]).key);
+  note.textContent = '';
+} catch (e) { note.textContent = '불러오지 못했어요: ' + e.message; }
+</script>
+</body>
+</html>

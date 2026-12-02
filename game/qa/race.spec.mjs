@@ -331,6 +331,64 @@ test('first edition records in the old slot are left alone and not shown',async(
   expect(await stored(page,raceKey)).toBeNull();
 });
 
+// ── 5단계(2026-12-01): 살아 있는 경쟁 차와 코스별 과제 ──
+test('live rivals: each has its own pace, slows in bends, and chases for a while after being passed',async({page})=>{
+  test.setTimeout(90000);
+  await open(page);await toSetup(page,CARS[1].key);
+  await expect(race(page).locator('.race-rivals li')).toHaveCount(5);
+  await expect(race(page).locator('.race-rivals li').first()).toContainText('노랑 세단 · 공격형');
+  await expect(race(page).locator('.race-rivals li').last()).toContainText('파랑 세단 · 초보형');
+  await r(page,'start').click();
+  let s=await probe(page,'advance',3.4);
+  expect(s.rivalV.length).toBe(5);
+  expect(new Set(s.rivalV).size).toBe(5);                                            // 다섯 대의 속도가 모두 다르다
+  const lo=[9,9,9,9,9], hi=[0,0,0,0,0], calm=[0,0,0,0,0], bend=[9,9,9,9,9];let chased=false, best=6;
+  for(let i=0;i<120;i++){
+    s=await probe(page,'advance',0.5,{auto:true});if(s.phase!=='go')break;
+    s.rivalV.forEach((v,k)=>{if(v>0){lo[k]=Math.min(lo[k],v);hi[k]=Math.max(hi[k],v);if(s.fight[k]===0){calm[k]=Math.max(calm[k],v);if(s.rivals[k]>0&&s.rivals[k]<s.rank)bend[k]=Math.min(bend[k],v);}}});      // bend: 내 앞에서 제 속도로 달릴 때의 가장 느린 속도(내 뒤에 붙어 내 속도에 맞춘 때는 뺀다)
+    if(s.rank<best){best=s.rank;if(s.fight.some(f=>f>5))chased=true;}                // 방금 추월한 차가 따라붙기 시작한다(6초)
+    expect(s.rivals.filter(n=>n>0&&n<s.rank).length).toBe(s.rank-1);                 // 순위는 늘 내 앞의 경쟁 차 수 + 1
+  }
+  for(let k=0;k<5;k++) expect(hi[k]-lo[k]).toBeGreaterThan(0.005);                    // 일정한 속도로 달리는 차는 없다
+  expect(Math.max(...calm)).toBe(calm[3]);                                           // 따라붙는 중이 아닐 때, 곧은 길에서는 직선형(보라)이 가장 빠르다
+  expect(bend[3]/calm[3]).toBeLessThan(bend[1]/calm[1]);                                     // 굽은 길에서 직선형이 코너형보다 많이 줄인다
+  expect(best).toBeLessThan(6);expect(chased).toBe(true);
+  expect(await stored(page,raceKey)).toBeNull();
+});
+
+test('course missions: three per course on the setup screen, marked on the report, stored with the record and shown again',async({page})=>{
+  test.setTimeout(120000);
+  await open(page);await toSetup(page);
+  await expect(r(page,'todo').locator('li')).toHaveCount(3);
+  expect(await r(page,'todo').locator('li span').allTextContents()).toEqual(['3위 안으로 도착','손상 3 이하로 도착','시험 벽을 뚫고 지나가기']);
+  await expect(race(page).locator('.race-stars i')).toHaveCount(12);
+  await expect(race(page).locator('.race-stars i.on')).toHaveCount(0);
+  await race(page).locator('.race-course[data-course="oval"]').click();
+  expect(await r(page,'todo').locator('li span').allTextContents()).toEqual(['3위 안으로 도착','고속 주회로에서 앞차 뒤에 4초 넘게 붙기','안쪽 라인을 8초 넘게 타기']);
+  await race(page).locator('.race-course[data-course="base"]').click();
+  for(const [slot,id] of [['body','ga-270C'],['frame','poo-PHS'],['chassis','poo-PHS']]){await r(page,'pick-'+slot).click();await r(page,'picker').locator(`.race-tile[data-card="${id}"]`).click();}
+  // 자동 조향: 성적서에는 나오지만 저장하지 않는다
+  await r(page,'start').click();await probe(page,'advance',3.2);
+  let s=await probe(page,'advance',400,{auto:true});
+  expect(s.phase).toBe('done');expect(s.missions.length).toBe(3);
+  await expect(r(page,'missions').locator('li')).toHaveCount(3);
+  expect(await r(page,'missions').locator('li i').allTextContents()).toEqual(s.missions.map(ok=>ok?'✓':'–'));
+  expect(await stored(page,raceKey)).toBeNull();
+  // 사람이 달린 판(가속만 누르고 조향 없이): 달성한 과제가 기록 줄에 쌓이고 준비 화면에 다시 보인다
+  await r(page,'again').click();await probe(page,'advance',3.2);
+  await page.keyboard.down('w');s=await probe(page,'advance',900);await page.keyboard.up('w');
+  expect(s.phase).toBe('done');expect(s.bot).toBe(false);
+  const bits=s.missions.reduce((a,ok,i)=>a|(ok?1<<i:0),0), row=JSON.parse(await stored(page,raceKey)).best[CARS[0].key+':base'];
+  expect(row.m||0).toBe(bits);
+  expect(s.missions[2]).toBe(true);                                                  // 범퍼 빔 소재(최적)라 벽은 그냥 뚫는다
+  expect(await r(page,'missions').locator('li b').allTextContents()).toEqual(s.missions.map(ok=>ok?'새로 달성':''));
+  await race(page).getByRole('button',{name:'코스·소재 바꾸기'}).click();
+  await expect(race(page).locator('.race-course[data-course="base"] .race-stars i.on')).toHaveCount(s.missions.filter(Boolean).length);
+  await expect(r(page,'todo').locator('li.on')).toHaveCount(s.missions.filter(Boolean).length);
+  await expect(race(page).locator('.race-course[data-course="oval"] .race-stars i.on')).toHaveCount(0);
+  await expect(race(page).locator('.race-course[data-course="base"]')).toHaveAttribute('aria-label',new RegExp('과제 '+s.missions.filter(Boolean).length+'/3'));
+});
+
 test('load failure: the car detail says so and a second try works',async({page})=>{
   await open(page);
   let fail=true;

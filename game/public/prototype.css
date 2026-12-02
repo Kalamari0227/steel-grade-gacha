@@ -1602,6 +1602,22 @@ a[data-nav="research"][data-new="true"]::after {content:"";position:absolute;top
 #race-dialog.wide .race-pads button {pointer-events:auto;opacity:.85}
 #race-dialog.wide .race-zone {pointer-events:auto;background:transparent;box-shadow:inset 0 0 0 1.5px rgba(248,248,245,.55);color:transparent}
 #race-dialog.wide .race-zone::before, #race-dialog.wide .race-zone::after {color:#f8f8f5;opacity:.7}
+/* 코스별 과제와 경쟁 차 소개(2026-12-01, 5단계) */
+.race-stars {display:inline-flex;gap:3px;margin-top:2px}
+.race-stars i {width:9px;height:9px;box-shadow:inset 0 0 0 1.5px currentColor;rotate:45deg}
+.race-stars i.on {background:var(--signal);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.race-missions {display:grid;margin:0;padding:0;list-style:none}
+.race-missions li {display:grid;grid-template-columns:20px 1fr auto;gap:8px;align-items:center;min-height:36px;padding:4px 0;border-top:1px solid var(--hair);font-size:13.5px}
+.race-missions i {font-style:normal;font-weight:900;text-align:center;color:var(--muted)}
+.race-missions li.on i, .race-missions li.had i {color:var(--ok)}
+.race-missions b {font:800 12px var(--display);color:var(--ok)}
+.race-missions li.had b {color:var(--muted)}
+.race-sheet .race-missions {margin:0 14px}
+.race-sub {margin:8px 14px 0;padding-top:8px;border-top:2px solid var(--ink);font:900 14px var(--display)}
+.race-rivals {display:grid;margin:0;padding:0;list-style:none}
+.race-rivals li {display:grid;grid-template-columns:14px auto 1fr;gap:8px;align-items:center;min-height:32px;padding:3px 0;border-top:1px solid var(--hair);font-size:13px}
+.race-rivals i {width:14px;height:14px;box-shadow:0 0 0 1.5px var(--ink)}
+.race-rivals span {color:var(--muted)}
 /* 성적서 */
 .race-sheet {position:relative;padding-bottom:12px;background:var(--panel);box-shadow:0 0 0 1px var(--ink),0 12px 30px rgba(0,0,0,.12)}
 .race-sheet header {display:grid;padding:10px 14px 8px;border-bottom:2px solid var(--ink)}

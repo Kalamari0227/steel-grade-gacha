@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>경쟁 차와 과제 · 시안 U0</title>
+<style>
+:root{--paper:#e8eaeb;--panel:#f8f8f5;--ink:#14181d;--muted:#57606a;--signal:#f5b700;--display:"Noto Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box;margin:0}
+body{background:var(--paper);color:var(--ink);font:400 14px/1.55 var(--display);padding:16px;max-width:1120px;margin:0 auto}
+h1{font-size:20px;font-weight:900;border-bottom:2px solid var(--ink);padding-bottom:6px}
+h2{font-size:16px;font-weight:900;margin-top:22px;padding-top:8px;border-top:2px solid var(--ink)}
+.tag{font:600 10px/1.3 var(--mono);letter-spacing:.14em;color:var(--muted)}
+.lead{color:var(--muted);max-width:84ch;margin:8px 0;font-size:13px}
+.lead b,li b,td b{color:var(--ink)}
+ul{padding-left:18px;color:var(--muted);font-size:13px;max-width:84ch}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.go{display:inline-block;padding:12px 18px;background:var(--signal);color:var(--ink);font-weight:900;text-decoration:none;box-shadow:0 0 0 1.5px var(--ink)}
+.plain{display:inline-block;padding:12px 18px;background:var(--panel);color:var(--ink);font-weight:800;text-decoration:none;box-shadow:0 0 0 1.5px var(--ink)}
+table{border-collapse:collapse;font-size:13px;margin-top:8px;max-width:92ch}
+td,th{border-top:1px solid #c9ced2;padding:6px 12px 6px 0;text-align:left;vertical-align:top}
+th{font-weight:900;white-space:nowrap}
+thead th{border-top:0;color:var(--muted);font-weight:700}
+.chip{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;box-shadow:0 0 0 1.5px var(--ink)}
+.note{margin-top:22px;border-top:2px solid var(--ink);padding-top:8px;font-size:13px;color:var(--muted);max-width:84ch}
+</style>
+</head>
+<body>
+<p class="tag">STEEL COMPANION · 확장 A 2판 · 5단계 · U0 · 2026-12-01</p>
+<h1>살아 있는 경쟁 차와 코스별 과제</h1>
+<p class="lead">지금 경쟁 차 다섯 대는 같은 속도로 줄지어 달리기만 해요. 추월하면 그걸로 끝이에요. 이 시안은 <b>경쟁 차에 성격을 주고</b>, 코스마다 <b>과제 세 개</b>를 더했어요. 본편 파일은 건드리지 않았고 새 그림·폰트·소리 파일은 없어요. 보상은 달성 표시뿐이에요.</p>
+<div class="acts"><a class="go" href="./play.html">시안으로 달려 보기</a><a class="plain" href="./play.html?rivals=old&missions=0">지금 것으로 달려 보기</a></div>
+
+<h2>경쟁 차</h2>
+<table>
+<thead><tr><th>차</th><th>성격</th><th>곧은 길</th><th>굽은 길</th><th>실수</th><th>추월당하면</th></tr></thead>
+<tr><th><span class="chip" style="background:#f5b700"></span>노랑 세단 (선두)</th><td><b>공격형</b></td><td>빠름</td><td>조금 줄임</td><td>가끔</td><td>바로 다시 붙어요</td></tr>
+<tr><th><span class="chip" style="background:#8a4fc7"></span>보라 로드스터</th><td><b>직선형</b></td><td>가장 빠름</td><td>많이 줄임</td><td>가끔</td><td>조금 붙어요</td></tr>
+<tr><th><span class="chip" style="background:#e8792b"></span>주황 크로스오버</th><td><b>안정형</b></td><td>보통</td><td>조금 줄임</td><td>없음</td><td>조금 붙어요</td></tr>
+<tr><th><span class="chip" style="background:#2e9e5b"></span>초록 해치백</th><td><b>코너형</b></td><td>느림</td><td>거의 안 줄임</td><td>드물게</td><td>조금 붙어요</td></tr>
+<tr><th><span class="chip" style="background:#2f7fd1"></span>파랑 세단 (바로 앞)</th><td><b>초보형</b></td><td>보통</td><td>줄임</td><td>자주</td><td>안 붙어요</td></tr>
+</table>
+<ul style="margin-top:8px">
+<li><b>굽은 길에서 줄여요.</b> 굽음이 클수록 느려져요. 직선형은 굽은 길에서, 코너형은 곧은 길에서 따라잡기 좋아요.</li>
+<li><b>실수해요.</b> 요철 턱의 끊긴 곳을 못 찾고 밟거나, 굽은 길에서 밀려 1초쯤 느려져요.</li>
+<li><b>다시 붙어요.</b> 추월당하면 6초 동안 속도를 올려 따라와요. 내 뒤에 붙으면 들이받지 않고 옆 차선으로 빠져서 앞지르려 해요. 다시 앞지르면 "다시 추월당했어요"가 떠요.</li>
+<li><b>구간의 영향을 받아요.</b> 눈길과 고속 주회로에서 조금, 오르막에서 기울기만큼 느려져요.</li>
+<li><b>고무줄(±2%).</b> 멀리 앞서 간 차는 조금 늦추고, 뒤처진 차는 조금 당겨요. 경주가 끝까지 붙어 있게 하려는 거예요.</li>
+</ul>
+
+<h2>코스별 과제</h2>
+<table>
+<thead><tr><th>코스</th><th>과제 1</th><th>과제 2</th><th>과제 3</th></tr></thead>
+<tr><th>기본 시험로</th><td>3위 안으로 도착</td><td>손상 3 이하로 도착</td><td>시험 벽을 뚫고 지나가기</td></tr>
+<tr><th>겨울 고갯길</th><td>3위 안으로 도착</td><td>마른 줄 위를 8초 넘게 달리기</td><td>오르막을 부스트로 3초 넘게 오르기</td></tr>
+<tr><th>충돌 안전 시험장</th><td>3위 안으로 도착</td><td>대차에 한 번도 받히지 않기</td><td>턱 10개를 끊긴 곳으로 지나기</td></tr>
+<tr><th>고속 주회로</th><td>3위 안으로 도착</td><td>고속 주회로에서 앞차 뒤에 4초 넘게 붙기</td><td>안쪽 라인을 8초 넘게 타기</td></tr>
+</table>
+<ul style="margin-top:8px">
+<li>준비 화면에서 고른 코스의 과제 셋과 달성 여부를 보여 줘요. 코스 단추에는 작은 마름모 셋이 달려요.</li>
+<li>성적서에 이번 판에 달성한 과제가 "새로 달성"으로 나와요.</li>
+<li>달성은 차·코스마다 쌓여요. 한 판에 셋을 다 하지 않아도 돼요.</li>
+<li>보상은 없어요. 표시만 남아요. 경제 규칙·확률·교환은 그대로예요.</li>
+</ul>
+
+<h2>자동 조향으로 달린 결과 (표준 강판)</h2>
+<table>
+<thead><tr><th>코스</th><th>대형 미니밴 · 조심히</th><th>대형 미니밴 · 막</th><th>중형 세단 · 조심히</th></tr></thead>
+<tr><th>기본 시험로</th><td>1:08.7 · 1위 · 과제 2/3</td><td>1:10.4 · 1위 · 2/3</td><td>1:09.2 · 1위 · 2/3</td></tr>
+<tr><th>겨울 고갯길</th><td>1:16.3 · 5위 · 1/3</td><td>1:12.4 · 2위 · 1/3</td><td>1:14.0 · 2위 · 2/3</td></tr>
+<tr><th>충돌 안전 시험장</th><td>1:10.6 · 2위 · 3/3</td><td>1:07.7 · 1위 · 2/3</td><td>1:09.5 · 1위 · 3/3</td></tr>
+<tr><th>고속 주회로</th><td>1:11.9 · 1위 · 1/3</td><td>1:16.5 · 5위 · 0/3</td><td>1:14.2 · 4위 · 0/3</td></tr>
+</table>
+<ul style="margin-top:8px">
+<li><b>결과가 크게 흔들려요.</b> 같은 코스에서도 1위와 5위를 오가요. 경쟁 차가 굽은 길에서 줄이고 차선을 바꾸면서, 자동 조향이 뒤에서 받는 일이 늘었어요(부딪힘 2~7번).</li>
+<li>'조심히'가 '막'보다 늦은 코스도 있어요(겨울 고갯길, 충돌 안전 시험장). 자동 조향은 살아 있는 경쟁 차를 잘 못 다뤄요. 그래서 이 표는 "이길 수도 질 수도 있다"는 것까지만 보여 줘요.</li>
+<li>사람이 달렸을 때 경쟁이 재미있는지, 너무 쉽거나 어려운지는 확인하지 못했어요.</li>
+</ul>
+
+<h2>정해 주실 것</h2>
+<ul>
+<li><b>경쟁 차</b>: 다시 붙는 것이 재미있는지, 귀찮은지. 고무줄(±2%)을 둘지 뺄지.</li>
+<li><b>과제</b>: 과제 내용과 숫자(8초, 10개 등)가 맞는지. "3위 안"을 네 코스 모두에 둘지.</li>
+<li><b>표시</b>: 준비 화면에 경쟁 차 소개와 과제 목록을 둘 다 두니 화면이 길어져요. 괜찮은지.</li>
+</ul>
+<p class="note">과제 달성은 본편에 넣을 때 주행 기록 칸(새 칸)에 같이 저장해요. 메달 기준(70초/76초)은 그대로 뒀어요. 기록은 이 탭 안에서만 남아요.</p>
+</body>
+</html>
