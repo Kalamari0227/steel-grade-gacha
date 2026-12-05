@@ -427,3 +427,46 @@ for(const [w,h] of [[320,640],[390,844],[1280,800]]) test(`layout ${w}×${h}: se
   expect(await overflow(page)).toBeLessThanOrEqual(0);
   expect(await small()).toEqual([]);
 });
+
+// ── 6단계(2026-12-03): 출발 전 선택 — 강판 두께 ──
+test('sheet thickness: three choices before the start change top speed, acceleration and how fast damage builds',async({page})=>{
+  test.setTimeout(90000);
+  await open(page);await toSetup(page,CARS[1].key);                                  // 표준 강판(보통)
+  const g=k=>race(page).locator(`.race-gauge[data-gauge="${k}"]`), note=race(page).locator('.race-gauge-note li');
+  await expect(race(page).locator('.race-gauge')).toHaveCount(3);
+  await expect(g('std')).toHaveAttribute('aria-checked','true');                     // 기본은 표준(본편과 같다)
+  await expect(note).toHaveCount(4);
+  for(let i=0;i<4;i++) await expect(note.nth(i)).toContainText('손상 ×1');
+  await g('thin').click();
+  await expect(g('thin')).toHaveAttribute('aria-checked','true');await expect(g('std')).toHaveAttribute('aria-checked','false');
+  for(let i=0;i<4;i++) await expect(note.nth(i)).toContainText('보통');
+  for(let i=0;i<4;i++) await expect(note.nth(i)).toContainText('손상 ×1.6');             // 소재가 안 맞으면 얇게는 손상이 더 쌓인다
+  await r(page,'pick-frame').click();await race(page).locator('.race-tile[data-card="poo-PHS"]').click();
+  await expect(note.nth(2)).toContainText('충돌 시험 벽');await expect(note.nth(2)).toContainText('최적');
+  await expect(note.nth(2)).toContainText('손상 ×1');await expect(note.nth(2)).not.toContainText('×1.6');   // 맞는 소재는 얇게 써도 버틴다
+  await g('thick').click();
+  for(let i=0;i<4;i++) await expect(note.nth(i)).toContainText('손상 ×0.6');
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
+  await r(page,'pick-frame').click();await race(page).getByRole('button',{name:'표준 강판으로 (꽂지 않음)'}).click();
+  // 달리기: 같은 자리에서 같은 속도로 놓고 두께만 바꿔 잰다(표준 강판, 벽은 부스트 없이)
+  const out={};
+  for(const k of ['thin','std','thick']){
+    await g(k).click();await r(page,'start').click();
+    await probe(page,'advance',3.2);
+    const co=await probe(page,'course');
+    await probe(page,'put',{idx:20,x:co.lanes[0],speed:0.3,gauge:0,boostT:0,damage:0});
+    const a=await probe(page,'advance',0.4);
+    await probe(page,'put',{idx:20,x:co.lanes[0],speed:1,gauge:0,boostT:0,damage:0});
+    const b=await probe(page,'advance',0.4);
+    await probe(page,'put',{idx:co.wall-30,x:0,speed:0.9,gauge:0,boostT:0,damage:0});
+    const c=await probe(page,'advance',0.8);
+    out[k]={thick:a.thick,acc:a.speed,top:b.speed,wall:c.damage};
+    await r(page,'pause').click();await race(page).getByRole('button',{name:'준비 화면으로'}).click();
+  }
+  expect([out.thin.thick,out.std.thick,out.thick.thick]).toEqual(['thin','std','thick']);
+  expect(out.thin.acc).toBeGreaterThan(out.std.acc+0.01);expect(out.std.acc).toBeGreaterThan(out.thick.acc+0.01);
+  expect(out.thin.top/out.std.top).toBeCloseTo(1.02,2);expect(out.thick.top/out.std.top).toBeCloseTo(0.98,2);
+  expect(out.std.wall).toBe(3);expect(out.thin.wall).toBeCloseTo(4.8,5);expect(out.thick.wall).toBeCloseTo(1.8,5);
+  expect(await stored(page,raceKey)).toBeNull();
+});
+

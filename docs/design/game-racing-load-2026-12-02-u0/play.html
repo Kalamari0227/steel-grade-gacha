@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>강판 두께 시안 · 달려 보기</title>
+<!-- 6단계 시안(2026-12-02). 본편의 스타일·자료·그림을 그대로 읽고, 주행 코드는 이 폴더의 사본(race-load.mjs)을 쓴다.
+     주소: ?gauge=0(두께 선택 끔, 본편과 같음) | &key=차 키. 기록은 이 탭 안에서만 남는다. 새 그림·폰트·소리 파일은 없다. -->
+<link rel="stylesheet" href="../../../game/public/prototype.css">
+<style>
+.race-gauges{grid-template-columns:repeat(3,1fr)}
+.race-gauge{grid-template-columns:1fr;min-height:0}
+.race-gauge .race-secs{grid-column:1}
+.race-gauge-note{display:grid;margin:8px 0 0;padding:0;list-style:none}
+.race-gauge-note li{display:grid;grid-template-columns:1fr auto 76px;gap:8px;align-items:center;min-height:32px;padding:3px 0;border-top:1px solid var(--hair);font-size:13px}
+.race-gauge-note i{font-style:normal;font-weight:800;font-size:12px}
+.race-gauge-note b{font:800 12px var(--mono);text-align:right}
+.race-gauge-note b.bad{color:var(--stamp)}
+.race-gauge-note b.good{color:var(--ok)}
+@media (max-width:520px){.race-gauges{grid-template-columns:1fr}}
+</style>
+<style>html,body{margin:0;height:100%;background:#e8eaeb}#note{position:fixed;left:0;right:0;bottom:0;margin:0;padding:12px;font:13px/1.5 system-ui,sans-serif;color:#57606a;text-align:center}</style>
+</head>
+<body>
+<p id="note">불러오는 중…</p>
+<dialog id="race-dialog" aria-labelledby="race-title"></dialog>
+<script type="module">
+const q = new URLSearchParams(location.search), note = document.querySelector('#note');
+globalThis.RACE_GAUGE = q.get('gauge') !== '0';
+try {
+  const base = '../../../game/public/';
+  const data = await (await fetch(base + 'data.json')).json();
+  for (const a of Object.values(data.assets)) if (a.image) a.image = base + a.image;
+  const {createRace, raceProbe} = await import('./race-load.mjs'); window.raceProbe = raceProbe;
+  const best = new Map();
+  const store = {
+    best: (car, course) => best.get(car + ':' + course) || null,
+    record(car, course, t, ghost, m = 0) { const id = car + ':' + course, prev = best.get(id) || null, improved = !prev || t < prev.t, mm = (prev?.m || 0) | m; best.set(id, improved ? {t, medal: '', ghost, m: mm} : {...prev, m: mm}); return {ok: true, improved, previous: prev?.t ?? null, medal: ''}; }
+  };
+  const owned = Object.fromEntries(data.cards.map(c => [c.id, true]));
+  const race = createRace(data, {owned: () => owned, store, sfx() {}, onDismiss() { location.href = './index.html'; }});
+  race.open((data.cars.find(c => c.key === q.get('key')) || data.cars[0]).key);
+  note.textContent = '';
+} catch (e) { note.textContent = '불러오지 못했어요: ' + e.message; }
+</script>
+</body>
+</html>

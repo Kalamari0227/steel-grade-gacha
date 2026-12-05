@@ -3,6 +3,7 @@
 // 2판(2026-11-29, docs/plans/racing-depth-plan-2026-11-28.md 3단계): 시안 game-racing-feel-2026-11-28-u0(화면·조작)과 game-racing-rules-2026-11-29-u0(규칙)에서 옮겼다.
 // 내 차 그림 2판(2026-12-01, 4단계): 시안 game-racing-car-2026-12-01-u0에서 옮겼다. 차급별 모양·색(관문 3 A안)은 그대로다.
 // 살아 있는 경쟁 차와 코스별 과제(2026-12-01, 5단계): 시안 game-racing-rivals-2026-12-01-u0에서 옮겼다.
+// 강판 두께(2026-12-03, 6단계): 시안 game-racing-load-2026-12-02-u0에서 옮겼다. 출발 전에 얇게·표준·두껍게를 고른다. 저장하지 않는다.
 // 처음 열 때만 받는다(app.mjs의 동적 import). 본편 저장·재고·스크랩을 읽거나 쓰지 않는다: 가진 카드 목록만 받아 쓰고,
 // 기록은 race-store.mjs의 별도 칸에 남긴다. 화면 글자는 textContent로만 쓴다. 그림은 전부 코드 도트이고 새 그림 파일은 없다.
 import {SLOTS, SECTION, COURSES, TIER, materialRoles, judge, carTrait} from './race-rules.mjs';
@@ -51,6 +52,15 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
   const RIVAL_GAP = [48, 121, 193, 266, 339], RIVAL_V = 0.89;   // 경쟁 차 다섯 대가 앞서 있는 거리(구간)와 속도. 도착 약 74.3·72.9·71.6·70.2·68.9초(메달 기준 금 70·은 76에 맞춰 0.93에서 늦춤)
   // 5단계: 경쟁 차의 성격(앞선 순서: 0이 바로 앞, 4가 선두). straight 곧은 길 속도(최고 속도 대비), corner 굽은 길에서 줄이는 정도, err 실수할 확률, fight 추월당한 뒤 다시 붙는 세기.
   const LIVE = true, MIS = true;
+  // 6단계: 출발 전에 강판 두께를 고른다. top 최고 속도, acc 가속, hill 오르막에서 더 깎이는 정도, dmg 손상이 쌓이는 배수.
+  // 얇게: 가볍고 빠르지만, 그 구간을 맡은 소재가 보통이면 손상 ×1.6, 통함이면 ×1.3, 최적이면 그대로(강한 강판은 얇게 써도 버틴다).
+  const THICK = true;
+  const GAUGES = [
+    {key: 'thin', name: '얇게', top: 1.02, acc: 1.2, hill: 0, dmg: [1.6, 1.3, 1], line: '가벼워서 빨라요. 소재가 안 맞는 구간에서는 손상이 더 쌓여요.'},
+    {key: 'std', name: '표준', top: 1, acc: 1, hill: 0, dmg: [1, 1, 1], line: '지금까지와 같아요.'},
+    {key: 'thick', name: '두껍게', top: 0.98, acc: 0.85, hill: 0.1, dmg: [0.6, 0.6, 0.6], line: '무거워서 느리고 오르막에서 처져요. 손상이 덜 쌓여요.'}
+  ];
+  let GAUGE = GAUGES[1];
   const PERSONA = [
     {name: '초보', who: '파랑 세단', col: '#2f7fd1', line: '턱을 자주 밟고 굽은 길에서 밀려요', straight: 0.9, corner: 0.1, err: 0.55, fight: 0},
     {name: '코너', who: '초록 해치백', col: '#2e9e5b', line: '굽은 길에서 거의 줄이지 않아요', straight: 0.893, corner: 0.02, err: 0.15, fight: 0.4},
@@ -372,7 +382,7 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
       ghost, ghostMine: !!best?.ghost, gi: 0, rec: [], best, gapT: 0, hitT: 0, hits: 0, sideHits: 0, bounced: 0, dents: 0, drops: 0, offT: 0, shakeT: 0, wall: null,
       entered: [false, false, false, false], gated: [false, false, false, false], results: [], banner: 0, cut: 0,
       skyX: 0, hillX: 0, horizon: H / 2, parts: [], fx: [], steer: 0, bot: false,
-      damage: 0, apex: false, apexT: 0, apexCool: 0, dryT: 0, dryPop: false, wallWarn: 0, wallBoost: false, ridgeHits: 0, ridgeClean: 0, climbBoostT: 0, speedDraftT: 0};
+      gauge2: THICK ? GAUGE : GAUGES[1], dmgK: 1, damage: 0, apex: false, apexT: 0, apexCool: 0, dryT: 0, dryPop: false, wallWarn: 0, wallBoost: false, ridgeHits: 0, ridgeClean: 0, climbBoostT: 0, speedDraftT: 0};
     st.rr = rng(9100 + COURSES.indexOf(COURSE) * 13);      // 경쟁 차의 실수를 정하는 난수(같은 코스는 같은 순서)
     img.decode().then(() => { st.color = carColor(img); }).catch(() => {});
     st.carW = Math.round(st.cw * (ROAD * W / 2) / CAM_H); st.spec = specOf(car.body); st.fw = st.carW * 2; st.fh = Math.round(st.fw * st.spec.h); st.carH = Math.round(st.fh / 2);
@@ -414,7 +424,7 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
   function laneBlocked(ci, lane, from, to) { for (let i = ci + from; i < ci + to && i < SEGS.length; i++) for (const o of SEGS[i].obs) if (o.kind !== 'drop' && o.kind !== 'slush' && o.kind !== 'pothole' && Math.abs(o.off - LANES[lane]) < 0.36) return true; return false; }
   const mine = (c, lane) => { const s = state, d = (c.z - s.pos - PZ) / SEG; return d > -6 && d < 12 && Math.abs(s.x - LANES[lane]) < s.cw + TCW + 0.12; };
   function pop(text) { const p = $('pop'); p.textContent = text; p.hidden = false; state.popT = 0.8; }
-  function hurt(n) { if (RU) state.damage = Math.min(10, state.damage + n); }
+  function hurt(n) { if (RU) state.damage = Math.min(10, state.damage + n * state.dmgK); }
   function wallHit(s, t) {      // 시험 벽: 부스트를 켜고 들어가면 뚫는다. 소재가 좋을수록 부스트 없이도 버틴다.
     const boosted = s.boostT > 0 || s.surge > 0; s.wallBoost = boosted;
     if (t === 2) { s.speed = Math.max(s.speed, MAX * 1.1); s.surge = boosted ? 2.2 : 1.6; s.wall = 'pass'; gain(0.5); burst(W / 2, H * 0.6, YEL, 24, 120); burst(W / 2, H * 0.6, INK, 12, 100); sfx('chime', 0.6); banner('시험 벽 돌파', '범퍼 빔 소재가 버텼어요 · 가속', 'pass', 1.4); }
@@ -486,8 +496,10 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
     s.boostT = Math.max(0, s.boostT - dt); s.surge = Math.max(0, s.surge - dt);
     let cap = s.phase === 'go' ? MAX : 0;
     if (RU) cap *= (1 - 0.01 * s.damage) * (s.apex ? 1.03 : 1);
+    s.dmgK = s.gauge2.dmg[tier]; cap *= s.gauge2.top;      // 강판 두께: 최고 속도와 손상 배수
     const slope = clamp((seg.p2.wy - seg.p1.wy) / SEG, -0.45, 0.45);
     const boosting = s.boostT > 0 || s.surge > 0;
+    if (slope > 0) cap *= 1 - slope * s.gauge2.hill;      // 두꺼우면 오르막에서 더 처진다
     if (RU && key === 'climb' && s.phase === 'go') { if (slope > 0 && boosting) s.climbBoostT += dt; if (slope < -0.1) gain(0.06 * dt); }      // 급경사: 부스트로 오르면 힘이 안 빠지고, 내리막에서는 게이지가 찬다
     cap *= 1 - slope * (key === 'climb' && slope > 0 ? (RU && boosting ? 0.1 : [1, 0.7, 0.1][tier]) : 0.2);   // 급경사 언덕: 구동 소재가 아니면 오르막에서 힘이 빠진다
     if (key === 'speed') cap *= [0.87, 0.97, 1.08][tier];
@@ -555,7 +567,7 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
       s.speed = s.speed > cap ? Math.max(cap, s.speed - MAX * 0.9 * dt) : Math.max(0, s.speed - MAX * 0.22 * dt);
       if (s.speed < 1 && s.time > 0.8 && s.popT <= 0) pop('↑ 또는 W를 눌러 가속');
     } else
-    s.speed = s.speed < cap ? Math.min(cap, s.speed + MAX / (s.boostT > 0 ? 1.5 : s.spin > 0 ? 9 : 3.6) * dt) : Math.max(cap, s.speed - MAX * (s.braking ? 1.1 : 0.9) * dt);
+    s.speed = s.speed < cap ? Math.min(cap, s.speed + MAX / (s.boostT > 0 ? 1.5 : s.spin > 0 ? 9 : 3.6) * s.gauge2.acc * dt) : Math.max(cap, s.speed - MAX * (s.braking ? 1.1 : 0.9) * dt);
     s.pos += s.speed * dt;
     s.skyX += seg.curve * pct * dt * 60; s.hillX += seg.curve * pct * dt * 110;
     s.hitT = Math.max(0, s.hitT - dt); s.shakeT = Math.max(0, s.shakeT - dt);
@@ -853,7 +865,7 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
     $('pop').hidden = true;
     $('sheet-title').textContent = COURSE.name + ' · ' + s.car.tag + ' · ' + s.car.body;
     $('total').textContent = fmt(total);
-    $('detail').textContent = '순위 ' + s.rank + '위/' + (RIVAL_GAP.length + 1) + '대 · 추월 ' + s.passes + '대 · 스침 ' + s.grazes + '번 · 슬립스트림 ' + s.drafted + '번 · 부스트 ' + s.boosts + '번' + (s.launched ? ' · 로켓 출발' : '') + ' · 부딪힘 ' + s.hits + '번 · 길 밖 ' + s.offT.toFixed(1) + '초' + (RU ? ' · 손상 ' + Math.round(s.damage * 10) / 10 + '(최고 속도 −' + Math.round(s.damage) + '%) · 안쪽 라인 ' + s.apexT.toFixed(1) + '초' : '');
+    $('detail').textContent = '순위 ' + s.rank + '위/' + (RIVAL_GAP.length + 1) + '대 · 추월 ' + s.passes + '대 · 스침 ' + s.grazes + '번 · 슬립스트림 ' + s.drafted + '번 · 부스트 ' + s.boosts + '번' + (s.launched ? ' · 로켓 출발' : '') + ' · 강판 ' + s.gauge2.name + ' · 부딪힘 ' + s.hits + '번 · 길 밖 ' + s.offT.toFixed(1) + '초' + (RU ? ' · 손상 ' + Math.round(s.damage * 10) / 10 + '(최고 속도 −' + Math.round(s.damage) + '%) · 안쪽 라인 ' + s.apexT.toFixed(1) + '초' : '');
     $('medal').replaceChildren(MEDAL_TEXT[medal], el('small', '', medal.toUpperCase() + ' · 소재 ' + s.results.reduce((a, r) => a + r.tier, 0) + '/8'));
     $('medal').dataset.medal = medal;
     $('lines').replaceChildren(...s.results.map(r => { const li = el('li'); li.append(el('b', '', r.sec.name + ' — ' + r.sec.test), el('i', CLS[r.tier], TIER[r.tier]), el('p', 'did', (RU && DID_R[r.sec.key] || DID[r.sec.key])(s, r.tier)), el('p', '', r.reason)); return li; }));
@@ -889,6 +901,17 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
       return b;
     }));
     if (MIS) { const done = store.best(carKey, COURSE.key)?.m || 0; $('todo').replaceChildren(...MISSIONS[COURSE.key].map(([text], i) => { const li = el('li', done >> i & 1 ? 'on' : ''); li.append(el('i', '', done >> i & 1 ? '✓' : '–'), el('span', '', text), el('b', '', done >> i & 1 ? '달성' : '')); return li; })); }
+    if (THICK) {
+      const v = judge(data, roles, PICKS), tiers = SECS.map(sec => v[sec.key].tier);
+      $('gauges').replaceChildren(...GAUGES.map(g => {
+        const on = g === GAUGE, b = button('', 'race-gauge', () => { GAUGE = g; renderSetup(); $('gauges').querySelector('[aria-checked="true"]').focus({preventScroll: true}); });
+        b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', on ? 'true' : 'false'); b.dataset.gauge = g.key;
+        const nums = el('span', 'race-secs'); for (const [k, val] of [['최고 속도', g.top === 1 ? '그대로' : (g.top > 1 ? '+' : '−') + Math.round(Math.abs(g.top - 1) * 100) + '%'], ['가속', g.acc === 1 ? '그대로' : (g.acc > 1 ? '+' : '−') + Math.round(Math.abs(g.acc - 1) * 100) + '%'], ['손상', g.key === 'thin' ? '소재에 따라' : g.dmg[0] === 1 ? '그대로' : '−' + Math.round((1 - g.dmg[0]) * 100) + '%']]) { const chip = el('span', '', k); chip.append(el('i', '', val)); nums.append(chip); }
+        b.append(el('strong', '', g.name), el('small', '', g.line), nums); b.setAttribute('aria-label', '강판 ' + g.name + ' · ' + g.line);
+        return b;
+      }));
+      $('gauge-note').replaceChildren(...SECS.map((sec, i) => { const li = el('li'), k = GAUGE.dmg[tiers[i]]; li.append(el('span', '', sec.name), el('i', CLS[tiers[i]], TIER[tiers[i]]), el('b', k > 1 ? 'bad' : k < 1 ? 'good' : '', '손상 ×' + k)); return li; }));
+    }
     $('slots').replaceChildren(...SLOTS.map(slot => {
       const c = pickCard(PICKS[slot.key]), row = el('div', 'race-slot'), text = el('div');
       const pic = el('span', 'race-thumb'); if (c) { const im = el('img'); im.alt = ''; im.src = thumb(c.id); pic.append(im); }
@@ -940,8 +963,9 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
     const go = el('div', 'race-go'); go.append(tagged(button('출발', 'primary', start), 'start'), el('p', 'muted', FEEL.throttle ? '키보드 — 조향: ← → 또는 A·D. 가속: ↑ 또는 W(누르고 있기). 브레이크: ↓ 또는 S. 부스트: 스페이스(게이지 한 칸). 멈춤: Esc·P. 터치 — 알아서 가속해요. ' + (FEEL.thumb ? '아래 영역을 누른 채 좌우로 끌면 조향, 위로 튕기거나 부스트 버튼을 누르면 부스트. ' : '◀ ▶를 누르고 있으면 조향, 브레이크를 누르는 동안 줄어요. ') + '"출발"에 맞춰 부스트를 누르면 로켓 출발.' : '조향: ← → 또는 A·D, 화면 왼쪽·오른쪽을 누르고 있기. 부스트: 스페이스·↑·W(게이지 한 칸). 멈춤: Esc·P. "출발"에 맞춰 부스트를 누르면 로켓 출발.'));
     if (RU) go.append(el('p', 'muted', '이번 규칙 — 굽은 길은 굽는 쪽 차선으로 타면 게이지가 차요. 눈길은 짙은 마른 줄을, 요철은 턱이 끊긴 곳을 지나세요. 시험 벽은 부스트를 켜고 들어가면 뚫어요. 부딪히면 손상이 쌓여 최고 속도가 깎여요. 측면 충돌은 깜빡이는 대차를 피하고, 굽잇길은 안쪽을 타고, 오르막은 부스트로 오르고, 고속 주회로는 앞차 뒤에 붙으세요.'));
     const todo = tagged(el('ul', 'race-missions'), 'todo'), rivals = el('ul', 'race-rivals');
+    const gauges = tagged(el('div', 'race-gauges'), 'gauges'), gaugeNote = tagged(el('ul', 'race-gauge-note'), 'gauge-note'); gauges.setAttribute('role', 'radiogroup'); gauges.setAttribute('aria-label', '강판 두께');
     if (LIVE) for (const p of PERSONA.slice().reverse()) { const li = el('li'), chip = el('i'); chip.style.background = p.col; li.append(chip, el('b', '', p.who + ' · ' + p.name + '형'), el('span', '', p.line)); rivals.append(li); }
-    setup.append(top, el('h3', '', '코스'), courses, ...(MIS ? [el('h3', '', '이 코스의 과제'), el('p', 'muted', '달성하면 표시가 남아요. 보상은 없어요.'), todo] : []), ...(LIVE ? [el('h3', '', '경쟁 차 다섯 대'), el('p', 'muted', '앞선 순서대로예요. 추월해도 다시 붙을 수 있어요.'), rivals] : []), el('h3', '', '보강 소재'), el('p', 'muted', '칸마다 도감에 있는 소재 한 장을 꽂습니다. 재고는 쓰지 않습니다. 구간에 들어서면 그 칸의 소재가 최적 · 통함 · 보통 가운데 무엇인지 알려 줍니다.'), tagged(el('div', 'race-slots'), 'slots'), go);
+    setup.append(top, el('h3', '', '코스'), courses, ...(MIS ? [el('h3', '', '이 코스의 과제'), el('p', 'muted', '달성하면 표시가 남아요. 보상은 없어요.'), todo] : []), ...(LIVE ? [el('h3', '', '경쟁 차 다섯 대'), el('p', 'muted', '앞선 순서대로예요. 추월해도 다시 붙을 수 있어요.'), rivals] : []), el('h3', '', '보강 소재'), el('p', 'muted', '칸마다 도감에 있는 소재 한 장을 꽂습니다. 재고는 쓰지 않습니다. 구간에 들어서면 그 칸의 소재가 최적 · 통함 · 보통 가운데 무엇인지 알려 줍니다.'), tagged(el('div', 'race-slots'), 'slots'), ...(THICK ? [el('h3', '', '강판 두께'), el('p', 'muted', '강한 강판은 얇게 써도 버텨요. 소재가 구간에 맞으면 얇게 가도 손상이 늘지 않아요.'), gauges, gaugeNote] : []), go);
     const picker = tagged(el('section', 'race-picker'), 'picker'); picker.hidden = true; picker.setAttribute('aria-labelledby', 'race-picker-title');
     // 주행
     const run = tagged(el('section', 'race-run'), 'run'); run.hidden = true; run.setAttribute('aria-label', '주행');
@@ -1029,7 +1053,7 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
 
   raceProbe.state = () => state && {course: COURSE.key, car: state.car.key, phase: state.phase, paused: state.paused, time: state.time, idx: Math.floor((state.pos + PZ) / SEG), goal: GOAL, x: state.x, speed: state.speed / MAX,
     gauge: state.gauge, rank: state.rank, next: state.nextText, rivals: state.traffic.filter(c => c.rival).map(c => c.gone ? 0 : c.rank), passes: state.passes, hits: state.hits, boosts: state.boosts, tiers: SECS.map(sec => state.verdict[sec.key].tier), results: state.results.map(r => r.tier), bot: state.bot,
-    missions: state.missions || null, rivalV: state.traffic.filter(c => c.rival).map(c => +(c.v / MAX).toFixed(4)), fight: state.traffic.filter(c => c.rival).map(c => +(c.fightT || 0).toFixed(2)), fin: state.traffic.filter(c => c.rival).map(c => +(c.fin || 0).toFixed(1)), damage: state.damage, wall: state.wall, wallBoost: state.wallBoost, apexT: state.apexT, dryT: state.dryT, ridges: [state.ridgeClean, state.ridgeHits], braking: !!state.braking, size: [W, H]};
+    thick: state.gauge2.key, dmgK: state.dmgK, missions: state.missions || null, rivalV: state.traffic.filter(c => c.rival).map(c => +(c.v / MAX).toFixed(4)), fight: state.traffic.filter(c => c.rival).map(c => +(c.fightT || 0).toFixed(2)), fin: state.traffic.filter(c => c.rival).map(c => +(c.fin || 0).toFixed(1)), damage: state.damage, wall: state.wall, wallBoost: state.wallBoost, apexT: state.apexT, dryT: state.dryT, ridges: [state.ridgeClean, state.ridgeHits], braking: !!state.braking, size: [W, H]};
   // 시험용: 지금 코스의 벽·턱·마른 줄 자리(구간 번호)와, 차를 정해진 자리·상태에 놓기(규칙 하나씩 따로 확인하려고). 놓은 판은 자동 조향처럼 저장하지 않는다.
   raceProbe.course = () => state && {wall: WALL, lanes: LANES, ridges: SEGS.filter(sg => sg.ridge).map(sg => [sg.i, sg.ridge.gap]), dry: SEGS.filter(sg => sg.dry != null && sg.i % 20 === 0).map(sg => [sg.i, sg.dry])};
   raceProbe.put = ({idx, x, speed, gauge, boostT, damage} = {}) => {

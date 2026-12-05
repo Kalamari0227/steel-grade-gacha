@@ -1618,6 +1618,22 @@ a[data-nav="research"][data-new="true"]::after {content:"";position:absolute;top
 .race-rivals li {display:grid;grid-template-columns:14px auto 1fr;gap:8px;align-items:center;min-height:32px;padding:3px 0;border-top:1px solid var(--hair);font-size:13px}
 .race-rivals i {width:14px;height:14px;box-shadow:0 0 0 1.5px var(--ink)}
 .race-rivals span {color:var(--muted)}
+/* 강판 두께(6단계) */
+.race-gauges {display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.race-gauge {display:grid;grid-template-columns:1fr;gap:2px 10px;align-items:start;padding:8px 10px;text-align:left;border:0;border-radius:0;background:var(--panel);color:var(--ink);box-shadow:0 0 0 1px var(--hair)}
+.race-gauge[aria-checked=true] {background:var(--ink);color:var(--panel);box-shadow:none}
+.race-gauge strong {font:900 15px var(--display)}
+.race-gauge small {font-size:12px;opacity:.8}
+.race-gauge .race-secs {grid-column:1}
+.race-gauge-note {display:grid;margin:8px 0 0;padding:0;list-style:none}
+.race-gauge-note li {display:grid;grid-template-columns:1fr auto 76px;gap:8px;align-items:center;min-height:32px;padding:3px 0;border-top:1px solid var(--hair);font-size:13px}
+.race-gauge-note i {font-style:normal;font-weight:800;font-size:12px}
+.race-gauge-note b {font:800 12px var(--mono);text-align:right}
+.race-gauge-note i.pass {color:var(--ok)}
+.race-gauge-note i.fair {color:#8a6700}
+.race-gauge-note b.bad {color:var(--stamp)}
+.race-gauge-note b.good {color:var(--ok)}
+@media (max-width:520px) {.race-gauges {grid-template-columns:1fr}}
 /* 성적서 */
 .race-sheet {position:relative;padding-bottom:12px;background:var(--panel);box-shadow:0 0 0 1px var(--ink),0 12px 30px rgba(0,0,0,.12)}
 .race-sheet header {display:grid;padding:10px 14px 8px;border-bottom:2px solid var(--ink)}
