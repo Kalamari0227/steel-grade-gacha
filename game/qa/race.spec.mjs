@@ -470,3 +470,20 @@ test('sheet thickness: three choices before the start change top speed, accelera
   expect(await stored(page,raceKey)).toBeNull();
 });
 
+// ── 7단계(2026-12-05): 기준 주행용 씨앗 손잡이. 본편은 늘 씨앗 0이다 ──
+test('baseline seed: the same seed replays the same run, another seed changes the traffic, and the game itself stays on seed 0',async({page})=>{
+  test.setTimeout(60000);
+  await open(page);await toSetup(page,CARS[1].key);
+  // 출발과 앞으로 돌리기를 한 번에 한다(사이에 실제 화면 프레임이 끼면 걸음 수가 달라진다)
+  const run=async()=>{const s=await page.evaluate(async()=>{const m=await import(new URL('./race.mjs',document.baseURI).href);document.querySelector('#race-dialog [data-r="start"]').click();return m.raceProbe.advance(40,{auto:true});});await r(page,'pause').click();await race(page).getByRole('button',{name:'준비 화면으로'}).click();return JSON.stringify([s.idx,s.x,s.speed,s.rank,s.hits,s.damage,s.rivalV]);};
+  expect(await probe(page,'seed')).toBe(0);
+  const a=await run(), b=await run();
+  expect(b).toBe(a);                                                                 // 같은 씨앗이면 같은 주행
+  expect(await probe(page,'seed',3)).toBe(3);
+  const c=await run();
+  expect(c).not.toBe(a);                                                             // 다른 씨앗이면 시험 차량이 달라진다
+  expect(await probe(page,'seed',-1)).toBe(0);                                       // 잘못된 값은 0으로
+  expect(await run()).toBe(a);
+  expect(await stored(page,raceKey)).toBeNull();
+});
+
