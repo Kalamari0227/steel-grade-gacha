@@ -1,11 +1,11 @@
 {
   "kind": "steel-companion-prototype",
-  "sourceCommit": "28ea378666de009a97b8037588db1a1a445ad070",
-  "buildSHA": "34ea20d0774af5a6f4f08e79e60129bc5979bfe36d87dbff1f0f6b202c63b535",
+  "sourceCommit": "d076a926cdec212eb4be0269dd22b3535f8ed32a",
+  "buildSHA": "1dc10bc6b727269567749b8d6dccce6ffe065663772bbd2da8551330e79fba15",
   "artSHA": "df6a3d818f0a8617db7dda8a58f4365821aa2419b11c3b6c0604957bb445300c",
   "dialogueSHA": "464d0d12e2280f2c54555b4387a3d215683d5c415db362d973ce574c450158ee",
   "experienceApproved": true,
-  "bytes": 474192120,
+  "bytes": 474192460,
   "files": [
     {
       "path": "app.mjs",
@@ -4244,8 +4244,8 @@
     },
     {
       "path": "race.mjs",
-      "bytes": 121301,
-      "sha256": "415d8da8b2d7155beae12fd3eaf61837361dc763b258de982026a04db6ec6201"
+      "bytes": 121641,
+      "sha256": "b7862b4aac1e3f3eee38269b0fb8c09431c49a1c4557ebf2fc21e00969f259ee"
     },
     {
       "path": "reveal.mjs",
@@ -4260,7 +4260,7 @@
     {
       "path": "sw.mjs",
       "bytes": 19638,
-      "sha256": "561b2ad5309281f80e7c145acfd6a8ce837cc379d11f7cc042892a70609e01db"
+      "sha256": "839496dc211dae6379c2b3042b0b83371c6bf6f73e0b7993e0af37b63cbfe1c3"
     },
     {
       "path": "toonview.mjs",

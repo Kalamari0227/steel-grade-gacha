@@ -12,7 +12,7 @@ import {button, el, micro} from './ui.mjs';
 
 // 시험용 손잡이(화면에는 드러나지 않는다): 지금 주행의 요약과, 정해진 시간만큼 고정 간격으로 앞으로 돌리기.
 // auto가 참이면 자동 조향으로 달리고 그 판의 기록은 저장하지 않는다. mode: 'careful'(규칙을 지킴, 기본) | 'reckless'(보지 않음).
-export const raceProbe = {state: () => null, advance: () => null, course: () => null, put: () => null};
+export const raceProbe = {state: () => null, advance: () => null, course: () => null, put: () => null, seed: () => 0};
 
 // owned(): 지금 도감에 있는 카드 ID → true. store: race-store. sfx(이름들): 켜져 있으면 본편 효과음을 낸다. onDismiss(차 키): 닫힌 뒤.
 export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
@@ -61,6 +61,7 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
     {key: 'thick', name: '두껍게', top: 0.98, acc: 0.85, hill: 0.1, dmg: [0.6, 0.6, 0.6], line: '무거워서 느리고 오르막에서 처져요. 손상이 덜 쌓여요.'}
   ];
   let GAUGE = GAUGES[1];
+  let SEED = 0;      // 시험 차량·경쟁 차 실수의 씨앗 덧값. 본편은 늘 0이다. 기준 주행(qa/race-baseline.mjs)만 raceProbe.seed로 바꾼다.
   const PERSONA = [
     {name: '초보', who: '파랑 세단', col: '#2f7fd1', line: '턱을 자주 밟고 굽은 길에서 밀려요', straight: 0.9, corner: 0.1, err: 0.55, fight: 0},
     {name: '코너', who: '초록 해치백', col: '#2e9e5b', line: '굽은 길에서 거의 줄이지 않아요', straight: 0.893, corner: 0.02, err: 0.15, fight: 0.4},
@@ -369,7 +370,7 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
     useCourse();
     for (const s of SEGS) { for (const o of s.obs) { o.hit = false; o.fly = 0; if (o.kind === 'cart') o.off = o.from; } if (s.wall) s.wall.broken = false; if (s.ridge) s.ridge.hit = false; }
     // 시험 차량: 같은 씨앗으로 같은 자리·속도. 나보다 느려서 차례로 따라잡는다.
-    const tr = rng(4242), traffic = [];
+    const tr = rng(4242 + SEED), traffic = [];
     const mk = (z, lane, v, spr, rival) => traffic.push({z: z * SEG, lane, off: LANES[lane], target: LANES[lane], v, spr, rival, swap: 3 + tr() * 7, blink: 0, dir: 0, passed: false, counted: false, bumpT: 0, gone: false});
     for (let i = 0; i < 8; i++) mk(240 + i * 165 + tr() * 80, Math.floor(tr() * 3), MAX * (0.5 + tr() * 0.14), 5 + i % 2, false);
     RIVAL_GAP.forEach((d, i) => { mk(PZ / SEG + d, [1, 0, 2, 1, 0][i], MAX * RIVAL_V, i, true); if (LIVE) Object.assign(traffic[traffic.length - 1], {p: PERSONA[i], fightT: 0, errT: 5 + tr() * 6, rk: -1, rh: -1, fin: 0}); });      // 경쟁 차: 먼저 출발해 일정한 속도로 달린다
@@ -383,7 +384,7 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
       entered: [false, false, false, false], gated: [false, false, false, false], results: [], banner: 0, cut: 0,
       skyX: 0, hillX: 0, horizon: H / 2, parts: [], fx: [], steer: 0, bot: false,
       gauge2: THICK ? GAUGE : GAUGES[1], dmgK: 1, damage: 0, apex: false, apexT: 0, apexCool: 0, dryT: 0, dryPop: false, wallWarn: 0, wallBoost: false, ridgeHits: 0, ridgeClean: 0, climbBoostT: 0, speedDraftT: 0};
-    st.rr = rng(9100 + COURSES.indexOf(COURSE) * 13);      // 경쟁 차의 실수를 정하는 난수(같은 코스는 같은 순서)
+    st.rr = rng(9100 + COURSES.indexOf(COURSE) * 13 + SEED * 31);      // 경쟁 차의 실수를 정하는 난수(같은 코스는 같은 순서)
     img.decode().then(() => { st.color = carColor(img); }).catch(() => {});
     st.carW = Math.round(st.cw * (ROAD * W / 2) / CAM_H); st.spec = specOf(car.body); st.fw = st.carW * 2; st.fh = Math.round(st.fw * st.spec.h); st.carH = Math.round(st.fh / 2);
     carCv.width = st.fw; carCv.height = st.fh + 4;
@@ -1053,7 +1054,7 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
 
   raceProbe.state = () => state && {course: COURSE.key, car: state.car.key, phase: state.phase, paused: state.paused, time: state.time, idx: Math.floor((state.pos + PZ) / SEG), goal: GOAL, x: state.x, speed: state.speed / MAX,
     gauge: state.gauge, rank: state.rank, next: state.nextText, rivals: state.traffic.filter(c => c.rival).map(c => c.gone ? 0 : c.rank), passes: state.passes, hits: state.hits, boosts: state.boosts, tiers: SECS.map(sec => state.verdict[sec.key].tier), results: state.results.map(r => r.tier), bot: state.bot,
-    thick: state.gauge2.key, dmgK: state.dmgK, missions: state.missions || null, rivalV: state.traffic.filter(c => c.rival).map(c => +(c.v / MAX).toFixed(4)), fight: state.traffic.filter(c => c.rival).map(c => +(c.fightT || 0).toFixed(2)), fin: state.traffic.filter(c => c.rival).map(c => +(c.fin || 0).toFixed(1)), damage: state.damage, wall: state.wall, wallBoost: state.wallBoost, apexT: state.apexT, dryT: state.dryT, ridges: [state.ridgeClean, state.ridgeHits], braking: !!state.braking, size: [W, H]};
+    thick: state.gauge2.key, dmgK: state.dmgK, missions: state.missions || null, rivalV: state.traffic.filter(c => c.rival).map(c => +(c.v / MAX).toFixed(4)), fight: state.traffic.filter(c => c.rival).map(c => Math.ceil((c.fightT || 0) * 100) / 100), fin: state.traffic.filter(c => c.rival).map(c => +(c.fin || 0).toFixed(1)), damage: state.damage, wall: state.wall, wallBoost: state.wallBoost, apexT: state.apexT, dryT: state.dryT, ridges: [state.ridgeClean, state.ridgeHits], braking: !!state.braking, size: [W, H]};
   // 시험용: 지금 코스의 벽·턱·마른 줄 자리(구간 번호)와, 차를 정해진 자리·상태에 놓기(규칙 하나씩 따로 확인하려고). 놓은 판은 자동 조향처럼 저장하지 않는다.
   raceProbe.course = () => state && {wall: WALL, lanes: LANES, ridges: SEGS.filter(sg => sg.ridge).map(sg => [sg.i, sg.ridge.gap]), dry: SEGS.filter(sg => sg.dry != null && sg.i % 20 === 0).map(sg => [sg.i, sg.dry])};
   raceProbe.put = ({idx, x, speed, gauge, boostT, damage} = {}) => {
@@ -1067,6 +1068,7 @@ export function createRace(data, {owned, store, sfx: playSfx, onDismiss}) {
     if (damage != null) state.damage = damage;
     return raceProbe.state();
   };
+  raceProbe.seed = (n = 0) => { SEED = Number.isInteger(n) && n >= 0 ? n : 0; return SEED; };      // 다음 출발부터 적용
   raceProbe.advance = (sec = 1, {auto = false, mode = ''} = {}) => {
     if (!state) return null;
     if (auto) state.bot = true;
