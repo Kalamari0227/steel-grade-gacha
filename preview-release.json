@@ -1,16 +1,16 @@
 {
   "kind": "steel-companion-prototype",
-  "sourceCommit": "d076a926cdec212eb4be0269dd22b3535f8ed32a",
-  "buildSHA": "1dc10bc6b727269567749b8d6dccce6ffe065663772bbd2da8551330e79fba15",
+  "sourceCommit": "681b432b7dcd752c16c79f13c81167ac4ed079f2",
+  "buildSHA": "ff2933cfc2d4dc66d3ba4ddb4411e91915a8848a95f389fe44707a289ab5e675",
   "artSHA": "df6a3d818f0a8617db7dda8a58f4365821aa2419b11c3b6c0604957bb445300c",
   "dialogueSHA": "464d0d12e2280f2c54555b4387a3d215683d5c415db362d973ce574c450158ee",
   "experienceApproved": true,
-  "bytes": 474192460,
+  "bytes": 474188206,
   "files": [
     {
       "path": "app.mjs",
-      "bytes": 41037,
-      "sha256": "cbbb6df70a9fb8898154a1a758300660db0381d9f6a16585aebe5805a76864d0"
+      "bytes": 41074,
+      "sha256": "994f05847b815796ff94acc55b78fccc0aa527b2eb68eadcb56904256e079120"
     },
     {
       "path": "archiveview.mjs",
@@ -4079,8 +4079,8 @@
     },
     {
       "path": "car.mjs",
-      "bytes": 4480,
-      "sha256": "10ace57cfb0a61403c07838a511fb0a7fda2bda1a4f168860049da259191a3ca"
+      "bytes": 4488,
+      "sha256": "eba443ff81a5955ddf2314fb4cd20a75cc59e3d15c48eb2bd745e7cf85e7265a"
     },
     {
       "path": "card.mjs",
@@ -4096,6 +4096,11 @@
       "path": "delivery.mjs",
       "bytes": 5569,
       "sha256": "0e00d56dc216a81b955abe5dd6f4c5eb23276e3510793a5700ec6f49842b6f1c"
+    },
+    {
+      "path": "drive.wasm",
+      "bytes": 2254,
+      "sha256": "77081f336a57e56c640c805ae109c23fad8f76af439365d2e07ca54ea5ce6dc6"
     },
     {
       "path": "engine.mjs",
@@ -4214,8 +4219,8 @@
     },
     {
       "path": "prototype.css",
-      "bytes": 151789,
-      "sha256": "78d045b344dcd659b261818d13424d4df12556f8f3f0929e189f7ff0e532fb74"
+      "bytes": 154249,
+      "sha256": "7dbefc6741e4287784ca79ad154abe1b4c079fe041bcca0de0e399568b7840bc"
     },
     {
       "path": "pwa.mjs",
@@ -4233,6 +4238,26 @@
       "sha256": "d6d3122457c47fe43b13000449fcc5376170625d6e20342e4215bcf99413226e"
     },
     {
+      "path": "race-art.mjs",
+      "bytes": 9273,
+      "sha256": "72ef8d7a5ccb057b180320854a93a47687b5fb13b6956302176f5c02f7f16172"
+    },
+    {
+      "path": "race-circuit.mjs",
+      "bytes": 17097,
+      "sha256": "1d15008585be495154b37e827c4bacdc3830ba4f891003bfafb6a8fd2fb12b42"
+    },
+    {
+      "path": "race-cockpit.mjs",
+      "bytes": 9517,
+      "sha256": "2f1bb237d8dcb8916b190f4b01e621b60630782b12386e1827346e1bd7f5dd9a"
+    },
+    {
+      "path": "race-motor.mjs",
+      "bytes": 2289,
+      "sha256": "9c4a677399d172960b52cad3d0bc8974deaf04eb31ed76de2936c3dcb9fd2e71"
+    },
+    {
       "path": "race-rules.mjs",
       "bytes": 8001,
       "sha256": "5a87c7547f456707163ca49f9dfec9469d114be1d0bf30de1cf98fb7c2b82db1"
@@ -4244,8 +4269,8 @@
     },
     {
       "path": "race.mjs",
-      "bytes": 121641,
-      "sha256": "b7862b4aac1e3f3eee38269b0fb8c09431c49a1c4557ebf2fc21e00969f259ee"
+      "bytes": 73879,
+      "sha256": "76eb764832a4e7a6f34a56d388cca691169e0e57dee60544eb6c6d74729cf5c8"
     },
     {
       "path": "reveal.mjs",
@@ -4259,8 +4284,8 @@
     },
     {
       "path": "sw.mjs",
-      "bytes": 19638,
-      "sha256": "839496dc211dae6379c2b3042b0b83371c6bf6f73e0b7993e0af37b63cbfe1c3"
+      "bytes": 20211,
+      "sha256": "8bcbc6b7c1acc034f221dae12adfef1934812c7ad0174003244c2aa92cd6ab1d"
     },
     {
       "path": "toonview.mjs",
