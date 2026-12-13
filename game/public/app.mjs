@@ -500,7 +500,7 @@ async function openRace(key) {
       const url = './race.mjs' + (raceTries ? '?retry=' + raceTries : '');
       raceTries++;
       const {createRace} = await import(url);
-      raceView = createRace(data, {owned: () => engine.state().owned, store: raceStore, sfx: (...cue) => sound.tier(...cue), onDismiss() {
+      raceView = createRace(data, {owned: () => engine.state().owned, store: raceStore, soundEnabled: () => sound.enabled(), sfx: (...cue) => sound.tier(...cue), onDismiss() {
         const back = !suppressBack && history.state?.race;
         suppressBack = false;
         if (back) { closedByControl = true; history.back(); }

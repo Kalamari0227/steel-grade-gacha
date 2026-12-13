@@ -46,7 +46,7 @@ export function createCarDialog(data, engine, {onDismiss, race}) {
       const won = ['gold', 'silver', 'bronze'].map(m => [m, sum.medals.filter(x => x === m).length]).filter(([, n]) => n).map(([m, n]) => MEDAL_TEXT[m] + ' ' + n).join(' · ');
       record.append(el('span', '', '시험 주행 · ' + (sum.runs ? '가장 빠른 기록 ' + clock(sum.fastest) + ' · 메달 ' + won : '아직 기록이 없어요')), marks);
       const status = el('p', 'car-race-status'); status.setAttribute('role', 'status');
-      const start = button('시험 주행', 'primary car-race', async () => {
+      const start = button('1인칭 시험 주행', 'primary car-race', async () => {
         start.disabled = true; status.textContent = '';
         const outcome = await race.open(key);
         start.disabled = false;

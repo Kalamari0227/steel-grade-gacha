@@ -13,7 +13,8 @@ const data=JSON.parse(await fs.readFile(path.join(root,'public/data.json'),'utf8
 const CARS=data.cars;
 const OWNED=['ga-270C','poo-PHS','ssial-270D'];
 const state=(extra={})=>({...fresh,owned:Object.fromEntries(OWNED.map(id=>[id,true])),cars:CARS.slice(0,2).map((c,i)=>({k:c.key,at:1700000000000+i*3600000})),...extra});
-async function open(page,{seed=state(),motion='reduce'}={}){
+async function open(page,{seed=state(),motion='reduce',fixed=false}={}){
+  if(fixed) await fixedClock(page);
   await page.emulateMedia({reducedMotion:motion});
   if(seed) await page.addInitScript(({key,raw})=>{if(sessionStorage.getItem('race-seeded'))return;sessionStorage.setItem('race-seeded','1');localStorage.setItem(key,raw);},{key,raw:JSON.stringify(seed)});
   await page.goto('/#garage');
@@ -23,6 +24,13 @@ const card=(page,k)=>page.locator(`.garage-card[data-car-key="${k}"]`);
 const race=page=>page.locator('#race-dialog');
 const r=(page,id)=>page.locator(`#race-dialog [data-r="${id}"]`);
 const probe=(page,fn,...args)=>page.evaluate(async({fn,args})=>{const m=await import(new URL('./race.mjs',document.baseURI).href);return m.raceProbe[fn](...args);},{fn,args});
+// These cases compare observations across several browser round trips. Advance only
+// through the probe, so an intervening animation frame cannot move a rival or the car.
+async function fixedClock(page) {
+  const time = Date.UTC(2026, 11, 13, 3);
+  await page.clock.install({time});
+  await page.clock.pauseAt(time + 1000);
+}
 const stored=(page,k)=>page.evaluate(k=>localStorage.getItem(k),k);
 async function toSetup(page,k=CARS[0].key){
   await card(page,k).click();
@@ -101,7 +109,7 @@ test('setup: courses change what each slot covers; the picker offers only discov
 test('run: keys steer, boost and pause; Escape and a hidden tab pause instead of closing; a finished run writes only the race record',async({page})=>{
   test.setTimeout(120000);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await open(page);await toSetup(page);
+  await open(page,{fixed:true});await toSetup(page);
   const before=await stored(page,key);
   for(const [slot,id] of [['body','ga-270C'],['frame','poo-PHS'],['chassis','poo-PHS']]){await r(page,'pick-'+slot).click();await r(page,'picker').locator(`.race-tile[data-card="${id}"]`).click();}
   await r(page,'start').click();
@@ -183,7 +191,7 @@ test('run: keys steer, boost and pause; Escape and a hidden tab pause instead of
 
 test('an automatic test drive is never saved, and the best picks win the base course',async({page})=>{
   test.setTimeout(90000);
-  await open(page);await toSetup(page,CARS[1].key);
+  await open(page,{fixed:true});await toSetup(page,CARS[1].key);
   for(const [slot,id] of [['body','ga-270C'],['frame','poo-PHS'],['chassis','poo-PHS']]){await r(page,'pick-'+slot).click();await r(page,'picker').locator(`.race-tile[data-card="${id}"]`).click();}
   await r(page,'start').click();
   await probe(page,'advance',3.2);
@@ -199,7 +207,7 @@ test('an automatic test drive is never saved, and the best picks win the base co
 
 test('rank display: only rivals carry a rank, the gap to the next rival is shown, and passing rivals raises the rank',async({page})=>{
   test.setTimeout(90000);
-  await open(page);await toSetup(page,CARS[1].key);
+  await open(page,{fixed:true});await toSetup(page,CARS[1].key);
   for(const [slot,id] of [['body','ga-270C'],['frame','poo-PHS'],['chassis','poo-PHS']]){await r(page,'pick-'+slot).click();await r(page,'picker').locator(`.race-tile[data-card="${id}"]`).click();}
   await r(page,'start').click();
   await expect(r(page,'next')).toHaveAttribute('aria-hidden','true');
@@ -220,7 +228,7 @@ test('rank display: only rivals carry a rank, the gap to the next rival is shown
 // ── 2판(2026-11-29) 규칙·조작 ──
 test('second edition rules: the careful automatic run saves a boost for the wall and takes less damage than the reckless one',async({page})=>{
   test.setTimeout(120000);
-  await open(page);await toSetup(page,CARS[1].key);                                  // 소재는 표준 강판(세 칸 모두 보통)
+  await open(page,{fixed:true});await toSetup(page,CARS[1].key);                                  // 소재는 표준 강판(세 칸 모두 보통)
   await r(page,'start').click();
   await expect(r(page,'dmg')).toHaveText('손상 없음');
   await probe(page,'advance',3.2);
@@ -243,7 +251,7 @@ test('second edition rules: the careful automatic run saves a boost for the wall
 
 test('second edition rules one by one: wall with and without boost, ridge gap, dry line, damage caps top speed',async({page})=>{
   test.setTimeout(60000);
-  await open(page);await toSetup(page,CARS[1].key);                                  // 표준 강판(보통)
+  await open(page,{fixed:true});await toSetup(page,CARS[1].key);                                  // 표준 강판(보통)
   await r(page,'start').click();
   await probe(page,'advance',3.2);
   const co=await probe(page,'course');
@@ -293,10 +301,10 @@ test('second edition rules one by one: wall with and without boost, ridge gap, d
   expect(await stored(page,raceKey)).toBeNull();
 });
 
-test('one thumb: dragging the pad steers by how far it is dragged, a flick up boosts, and touch drives itself without a brake',async({page})=>{
+test('one thumb: dragging the pad steers by how far it is dragged, a flick up boosts, pulling down brakes and releasing resumes auto-throttle',async({page})=>{
   test.setTimeout(60000);
   await page.setViewportSize({width:390,height:844});
-  await open(page);await toSetup(page);
+  await open(page,{fixed:true});await toSetup(page);
   await r(page,'start').click();
   await expect(race(page).locator('.race-pads button:visible')).toHaveCount(1);       // 버튼은 부스트 하나. 브레이크 버튼은 없다
   const zone=r(page,'zone'), box=await zone.boundingBox(), cx=box.x+box.width/2, cy=box.y+box.height/2;
@@ -311,11 +319,24 @@ test('one thumb: dragging the pad steers by how far it is dragged, a flick up bo
   expect(a).toBeGreaterThan(0.05);expect(b).toBeGreaterThan(a*1.5);                    // 많이 끌수록 많이 꺾인다
   await fire('pointermove',cx-60,cy);s=await probe(page,'advance',1.2);
   expect(s.x).toBeLessThan(mid);
+  await fire('pointerup',cx,cy);
+  // Isolate the flick from the first obstacles. A collision correctly consumes boost charge.
+  await r(page,'pause').click();
+  await race(page).getByRole('button',{name:'처음부터'}).click();
+  await probe(page,'advance',3.2);
+  await fire('pointerdown',cx,cy);
+  s=await probe(page,'advance',1.5);
+  expect(s.gauge).toBeGreaterThanOrEqual(1);
   const before=s.boosts;
   await fire('pointermove',cx-60,cy-60);s=await probe(page,'advance',0.1);
   expect(s.boosts).toBe(before+1);                                                     // 위로 튕기면 부스트
   await fire('pointermove',cx-60,cy-70);expect((await probe(page,'advance',0.1)).boosts).toBe(before+1);   // 한 번 튕기면 한 번만
+  const fast=await probe(page,'state');
+  await fire('pointermove',cx,cy+42);
+  const slow=await probe(page,'advance',.25);
+  expect(slow.braking).toBe(true);expect(slow.speed).toBeLessThan(fast.speed);
   await fire('pointerup',cx,cy);
+  expect((await probe(page,'advance',.25)).speed).toBeGreaterThan(slow.speed);
   await expect(zone).toHaveClass('race-zone');
   expect((await probe(page,'state')).braking).toBe(false);
 });
@@ -334,7 +355,7 @@ test('first edition records in the old slot are left alone and not shown',async(
 // ── 5단계(2026-12-01): 살아 있는 경쟁 차와 코스별 과제 ──
 test('live rivals: each has its own pace, slows in bends, and chases for a while after being passed',async({page})=>{
   test.setTimeout(90000);
-  await open(page);await toSetup(page,CARS[1].key);
+  await open(page,{fixed:true});await toSetup(page,CARS[1].key);
   await expect(race(page).locator('.race-rivals li')).toHaveCount(5);
   await expect(race(page).locator('.race-rivals li').first()).toContainText('노랑 세단 · 공격형');
   await expect(race(page).locator('.race-rivals li').last()).toContainText('파랑 세단 · 초보형');
@@ -358,7 +379,7 @@ test('live rivals: each has its own pace, slows in bends, and chases for a while
 
 test('course missions: three per course on the setup screen, marked on the report, stored with the record and shown again',async({page})=>{
   test.setTimeout(120000);
-  await open(page);await toSetup(page);
+  await open(page,{fixed:true});await toSetup(page);
   await expect(r(page,'todo').locator('li')).toHaveCount(3);
   expect(await r(page,'todo').locator('li span').allTextContents()).toEqual(['3위 안으로 도착','손상 3 이하로 도착','시험 벽을 뚫고 지나가기']);
   await expect(race(page).locator('.race-stars i')).toHaveCount(12);
@@ -389,10 +410,10 @@ test('course missions: three per course on the setup screen, marked on the repor
   await expect(race(page).locator('.race-course[data-course="base"]')).toHaveAttribute('aria-label',new RegExp('과제 '+s.missions.filter(Boolean).length+'/3'));
 });
 
-test('load failure: the car detail says so and a second try works',async({page})=>{
+for (const file of ['race.mjs','race-art.mjs','drive.wasm']) test('load failure '+file+': the car detail says so and a second try works',async({page})=>{
   await open(page);
   let fail=true;
-  await page.route('**/race.mjs*',route=>fail?route.abort():route.continue());
+  await page.route('**/'+file+'*',route=>fail?route.abort():route.continue());
   await card(page,CARS[0].key).click();
   await page.locator('#car-race').click();
   await expect(page.locator('.car-race-status')).toHaveText('주행 시험장을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요.');
@@ -407,7 +428,7 @@ test('load failure: the car detail says so and a second try works',async({page})
 for(const [w,h] of [[320,640],[390,844],[1280,800]]) test(`layout ${w}×${h}: setup, picker, run and report fit without sideways scroll; controls are at least 44px`,async({page})=>{
   test.setTimeout(90000);
   await page.setViewportSize({width:w,height:h});
-  await open(page);await toSetup(page);
+  await open(page,{fixed:true});await toSetup(page);
   expect(await overflow(page)).toBeLessThanOrEqual(0);
   const small=()=>page.evaluate(()=>[...document.querySelectorAll('#race-dialog button')].filter(b=>b.offsetParent&&!b.closest('[inert]')&&(b.getBoundingClientRect().width<44||b.getBoundingClientRect().height<44)).map(b=>b.textContent.slice(0,12)));
   expect(await small()).toEqual([]);
@@ -431,7 +452,7 @@ for(const [w,h] of [[320,640],[390,844],[1280,800]]) test(`layout ${w}×${h}: se
 // ── 6단계(2026-12-03): 출발 전 선택 — 강판 두께 ──
 test('sheet thickness: three choices before the start change top speed, acceleration and how fast damage builds',async({page})=>{
   test.setTimeout(90000);
-  await open(page);await toSetup(page,CARS[1].key);                                  // 표준 강판(보통)
+  await open(page,{fixed:true});await toSetup(page,CARS[1].key);                                  // 표준 강판(보통)
   const g=k=>race(page).locator(`.race-gauge[data-gauge="${k}"]`), note=race(page).locator('.race-gauge-note li');
   await expect(race(page).locator('.race-gauge')).toHaveCount(3);
   await expect(g('std')).toHaveAttribute('aria-checked','true');                     // 기본은 표준(본편과 같다)

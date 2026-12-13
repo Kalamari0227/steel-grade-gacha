@@ -134,7 +134,7 @@ export async function prepare({out=path.join(here,'public'),catalog=path.join(ar
   const fontFiles=(await fs.readdir(path.join(here,'src/fonts'))).filter(name=>/\.(woff2|txt)$/.test(name));
   check(fontFiles.length===Object.keys(fontPins).length&&fontFiles.every(name=>fontPins[name]),'Unpinned font file in src/fonts');
   for(const name of fontFiles) await fs.writeFile(path.join(out,'fonts',name),await checked(path.join(here,'src/fonts',name),fontPins[name]));
-  for(const name of await fs.readdir(path.join(here,'src'))) if(/\.(html|mjs|css)$/.test(name)) await fs.copyFile(path.join(here,'src',name),path.join(out,name));
+  for(const name of await fs.readdir(path.join(here,'src'))) if(/\.(html|mjs|css|wasm)$/.test(name)) await fs.copyFile(path.join(here,'src',name),path.join(out,name));
   // 웹툰 그림(6단계)은 캐릭터 원화 477장과 별개의 승인 범주다. 승인 기록(current/approval/webtoon)의 SHA·바이트와 맞는 파일만 public/webtoon으로 복사한다.
   const webtoonMeta=(await json(path.join(sourceRoot,'current/artwork.json'))).webtoon;
   check(webtoonMeta&&webtoonMeta.approved===true&&webtoonMeta.root==='webtoon','Webtoon category not approved');
